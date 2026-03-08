@@ -44,31 +44,53 @@ const STORIES = [
 ];
 
 const EVENTS = [
-  { id: 'e1', type: 'event', text: "There's a change on the business side. Implementation of the new req will take 8 more hours. Add it to the current effort left of the story." },
-  { id: 'e2', type: 'event', text: "Software development guru is visiting your team. There's no problem she can't solve! You discard one of the current problems." },
-  { id: 'e3', type: 'event', text: "There's an emergency bug on production. The whole team needs to take care of it now! You all lose 1 day." },
-  { id: 'e4', type: 'event', text: "During a coffee talk your colleague told you about a solution for your current issue." },
-  { id: 'e5', type: 'event', text: "Wrong estimation. You need to add 12 more hours to this story." },
-  { id: 'e6', type: 'event', text: "Oh what a party! You celebrated as a team last night. Deduct 1 point from each rolled dice today." },
-  { id: 'e7', type: 'event', text: "Work from home. No one disturbs you. You're super effective. Add 4 points to your today's die roll." },
-  { id: 'e8', type: 'event', text: "You participated in the requirement engineering training. You have an additional die to roll today." },
-  { id: 'e9', type: 'event', text: "Business trip. Due to a delayed flight you won't make it to the office today. It cancels your last die roll. Restore the effort left." },
-  { id: 'e10', type: 'event', text: "A stomach bug. You can't work today." },
-  { id: 'e11', type: 'event', text: "Working overtime. Pull one more card for this story." },
-  { id: 'e12', type: 'event', text: "You have found an off-line version of the latest specification on your computer." },
+  { id: 'e1',  type: 'event', text: "There's a change on the business side. Implementation of the new req will take 8 more hours. Add it to the current effort left of the story.",
+    effect: { kind: 'add_effort_to_story', hours: 8 } },
+  { id: 'e2',  type: 'event', text: "Software development guru is visiting your team. There's no problem she can't solve! You discard one of the current problems.",
+    effect: { kind: 'remove_blocker' } },
+  { id: 'e3',  type: 'event', text: "There's an emergency bug on production. The whole team needs to take care of it now! You all lose 1 day.",
+    effect: { kind: 'lose_day' } },
+  { id: 'e4',  type: 'event', text: "During a coffee talk your colleague told you about a solution for your current issue.",
+    effect: { kind: 'info' } },
+  { id: 'e5',  type: 'event', text: "Wrong estimation. You need to add 12 more hours to this story.",
+    effect: { kind: 'add_effort_to_story', hours: 12 } },
+  { id: 'e6',  type: 'event', text: "Oh what a party! You celebrated as a team last night. Deduct 1 point from each rolled dice today.",
+    effect: { kind: 'deduct_all_dice', points: 1 } },
+  { id: 'e7',  type: 'event', text: "Work from home. No one disturbs you. You're super effective. Add 4 points to your today's die roll.",
+    effect: { kind: 'add_to_one_die', points: 4 } },
+  { id: 'e8',  type: 'event', text: "You participated in the requirement engineering training. You have an additional die to roll today.",
+    effect: { kind: 'extra_die' } },
+  { id: 'e9',  type: 'event', text: "Business trip. Due to a delayed flight you won't make it to the office today. It cancels your last die roll. Restore the effort left.",
+    effect: { kind: 'cancel_one_die' } },
+  { id: 'e10', type: 'event', text: "A stomach bug. You can't work today.",
+    effect: { kind: 'cancel_one_die' } },
+  { id: 'e11', type: 'event', text: "Working overtime. Pull one more card for this story.",
+    effect: { kind: 'draw_card' } },
+  { id: 'e12', type: 'event', text: "You have found an off-line version of the latest specification on your computer.",
+    effect: { kind: 'info' } },
 ];
 
 const PROBLEMS = [
-  { id: 'p1', type: 'problem', text: "Chief Security Officer changed the policy. Add 12 hrs and discard it." },
-  { id: 'p2', type: 'problem', text: "The PO is gone for a training until the end of this Sprint. You can't find missing details." },
-  { id: 'p3', type: 'problem', text: "The server is not stable. You cannot continue now and you need to wait until next morning." },
-  { id: 'p4', type: 'problem', text: "You have a really bad day and you can't agree with the team on the code review process." },
-  { id: 'p5', type: 'problem', text: "The tests do not pass. In order to meet the Definition of Done you need to add 8 more hours of effort." },
-  { id: 'p6', type: 'problem', text: "AWS is down. You can't finish the story as you don't have a spec. Wait until tomorrow and then discard it." },
-  { id: 'p7', type: 'problem', text: "The story is missing some acceptance criteria. You need to talk to the PO. It will take 6 more hours." },
-  { id: 'p8', type: 'problem', text: "No one in the team can solve the problem. You spend half a day googling. Add 6 more hours of effort." },
-  { id: 'p9', type: 'problem', text: "You are really tired. You constantly make more and more mistakes." },
-  { id: 'p10', type: 'problem', text: "External provider designed their service inconsistently to the spec. The integration doesn't work." },
+  { id: 'p1',  type: 'problem', text: "Chief Security Officer changed the policy. Add 12 hrs and discard it.",
+    effect: { kind: 'add_effort_to_story', hours: 12, autoDiscard: true } },
+  { id: 'p2',  type: 'problem', text: "The PO is gone for a training until the end of this Sprint. You can't find missing details.",
+    effect: { kind: 'blocker' } },
+  { id: 'p3',  type: 'problem', text: "The server is not stable. You cannot continue now and you need to wait until next morning.",
+    effect: { kind: 'blocker' } },
+  { id: 'p4',  type: 'problem', text: "You have a really bad day and you can't agree with the team on the code review process.",
+    effect: { kind: 'blocker' } },
+  { id: 'p5',  type: 'problem', text: "The tests do not pass. In order to meet the Definition of Done you need to add 8 more hours of effort.",
+    effect: { kind: 'add_effort_to_story', hours: 8 } },
+  { id: 'p6',  type: 'problem', text: "AWS is down. You can't finish the story as you don't have a spec. Wait until tomorrow and then discard it.",
+    effect: { kind: 'blocker' } },
+  { id: 'p7',  type: 'problem', text: "The story is missing some acceptance criteria. You need to talk to the PO. It will take 6 more hours.",
+    effect: { kind: 'add_effort_to_story', hours: 6 } },
+  { id: 'p8',  type: 'problem', text: "No one in the team can solve the problem. You spend half a day googling. Add 6 more hours of effort.",
+    effect: { kind: 'add_effort_to_story', hours: 6 } },
+  { id: 'p9',  type: 'problem', text: "You are really tired. You constantly make more and more mistakes.",
+    effect: { kind: 'blocker' } },
+  { id: 'p10', type: 'problem', text: "External provider designed their service inconsistently to the spec. The integration doesn't work.",
+    effect: { kind: 'blocker' } },
 ];
 
 const SOLUTIONS = [
@@ -691,19 +713,264 @@ function createSprintScreen() {
     });
   });
 
-  // Hand cards
+  // Hand cards — smart effect-aware rendering
   const handDiv = left.querySelector('#hand-cards');
+  const inProgressStories = gameState.sprintBacklog.filter(s => s.status === 'inprogress');
+
   (gameState.hand || []).forEach((card, idx) => {
     const el = document.createElement('div');
     el.className = `event-card ${card.type}`;
+    const eff = card.effect || {};
+
     el.innerHTML = `
       <div class="card-type-label ${card.type}">${card.type.toUpperCase()}</div>
-      <div style="font-size:11px;line-height:1.5">${card.text}</div>
+      <div style="font-size:11px;line-height:1.5;margin-bottom:8px">${card.text}</div>
     `;
-    if (card.type !== 'problem') {
+
+    // --- ADD EFFORT TO STORY ---
+    if (eff.kind === 'add_effort_to_story') {
+      if (inProgressStories.length > 0) {
+        // If exactly one story in progress, apply directly
+        if (inProgressStories.length === 1) {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-sm btn-danger';
+          btn.textContent = `+${eff.hours}h to "${inProgressStories[0].title.substring(0,20)}..."`;
+          btn.addEventListener('click', async () => {
+            const storyIdx = gameState.sprintBacklog.findIndex(s => s.id === inProgressStories[0].id);
+            gameState.sprintBacklog[storyIdx].effortLeft += eff.hours;
+            gameState.hand.splice(idx, 1);
+            addLog(`⚠ +${eff.hours}h added to "${inProgressStories[0].title}" (now ${gameState.sprintBacklog[storyIdx].effortLeft}h left)`, 'problem');
+            showNotif(card);
+            await saveState();
+          });
+          el.appendChild(btn);
+        } else {
+          // Multiple in-progress: show a picker per story
+          const label = document.createElement('div');
+          label.style.cssText = 'font-size:10px;color:var(--text2);margin-bottom:4px';
+          label.textContent = `Apply +${eff.hours}h to which story?`;
+          el.appendChild(label);
+          inProgressStories.forEach(story => {
+            const btn = document.createElement('button');
+            btn.className = 'btn btn-sm btn-danger';
+            btn.style.marginBottom = '4px';
+            btn.style.display = 'block';
+            btn.textContent = `"${story.title.substring(0,22)}..."`;
+            btn.addEventListener('click', async () => {
+              const storyIdx = gameState.sprintBacklog.findIndex(s => s.id === story.id);
+              gameState.sprintBacklog[storyIdx].effortLeft += eff.hours;
+              gameState.hand.splice(idx, 1);
+              addLog(`⚠ +${eff.hours}h added to "${story.title}" (now ${gameState.sprintBacklog[storyIdx].effortLeft}h left)`, 'problem');
+              showNotif(card);
+              await saveState();
+            });
+            el.appendChild(btn);
+          });
+        }
+      } else {
+        // No story in progress — warn but allow dismiss
+        const warn = document.createElement('div');
+        warn.style.cssText = 'font-size:10px;color:var(--danger);margin-bottom:6px';
+        warn.textContent = '⚠ No story in progress to apply this to.';
+        el.appendChild(warn);
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm btn-secondary';
+        btn.textContent = 'Dismiss';
+        btn.addEventListener('click', async () => {
+          gameState.hand.splice(idx, 1);
+          await saveState();
+        });
+        el.appendChild(btn);
+      }
+
+    // --- BLOCKER (pure problem, no effort) ---
+    } else if (eff.kind === 'blocker') {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-danger';
+      btn.textContent = '⚠ Apply to Story';
+      btn.addEventListener('click', async () => {
+        // Apply to first in-progress story, or first todo
+        const target = inProgressStories[0] || gameState.sprintBacklog.find(s => s.status === 'todo');
+        if (target) {
+          const storyIdx = gameState.sprintBacklog.findIndex(s => s.id === target.id);
+          if (!gameState.sprintBacklog[storyIdx].blockers) gameState.sprintBacklog[storyIdx].blockers = [];
+          gameState.sprintBacklog[storyIdx].blockers.push(card);
+          gameState.hand.splice(idx, 1);
+          addLog(`⛔ Blocker on "${target.title}": ${card.text.substring(0,60)}...`, 'problem');
+          showNotif(card);
+          await saveState();
+        }
+      });
+      el.appendChild(btn);
+
+    // --- LOSE A DAY (e3 emergency bug) ---
+    } else if (eff.kind === 'lose_day') {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-danger';
+      btn.textContent = '💥 Apply — Team loses 1 day';
+      btn.addEventListener('click', async () => {
+        gameState.team.forEach(m => { m.diceRoll = null; });
+        gameState.hand.splice(idx, 1);
+        addLog('💥 Emergency bug! All dice cleared — team loses today.', 'problem');
+        showNotif(card);
+        await saveState();
+      });
+      el.appendChild(btn);
+
+    // --- DEDUCT ALL DICE (e6 party) ---
+    } else if (eff.kind === 'deduct_all_dice') {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-danger';
+      btn.textContent = `🎉 Apply — −${eff.points} from all dice`;
+      btn.addEventListener('click', async () => {
+        gameState.team.forEach(m => {
+          if (m.diceRoll !== null) m.diceRoll = Math.max(1, m.diceRoll - eff.points);
+        });
+        gameState.hand.splice(idx, 1);
+        addLog(`🎉 Party hangover — all dice reduced by ${eff.points}`, 'event');
+        showNotif(card);
+        await saveState();
+      });
+      el.appendChild(btn);
+
+    // --- ADD TO ONE DIE (e7 WFH) ---
+    } else if (eff.kind === 'add_to_one_die') {
+      const devs = gameState.team.filter(m => m.role === 'DEV');
+      const label = document.createElement('div');
+      label.style.cssText = 'font-size:10px;color:var(--text2);margin-bottom:4px';
+      label.textContent = `+${eff.points} to which developer's roll?`;
+      el.appendChild(label);
+      devs.forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm btn-success';
+        btn.style.marginBottom = '4px';
+        btn.style.display = 'block';
+        btn.textContent = `${m.avatar} ${m.name}${m.diceRoll !== null ? ' (rolled '+m.diceRoll+')' : ' (not rolled)'}`;
+        btn.addEventListener('click', async () => {
+          const mIdx = gameState.team.findIndex(t => t.id === m.id);
+          if (gameState.team[mIdx].diceRoll === null) gameState.team[mIdx].diceRoll = 0;
+          gameState.team[mIdx].diceRoll += eff.points;
+          gameState.team[mIdx].totalVelocity = (gameState.team[mIdx].totalVelocity || 0) + eff.points;
+          gameState.hand.splice(idx, 1);
+          addLog(`🏠 WFH bonus: +${eff.points} to ${m.name}'s roll`, 'event');
+          showNotif(card);
+          await saveState();
+        });
+        el.appendChild(btn);
+      });
+
+    // --- EXTRA DIE (e8 training) ---
+    } else if (eff.kind === 'extra_die') {
+      const devs = gameState.team.filter(m => m.role === 'DEV');
+      const label = document.createElement('div');
+      label.style.cssText = 'font-size:10px;color:var(--text2);margin-bottom:4px';
+      label.textContent = 'Who gets the extra die roll?';
+      el.appendChild(label);
+      devs.forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm btn-success';
+        btn.style.marginBottom = '4px';
+        btn.style.display = 'block';
+        btn.textContent = `${m.avatar} ${m.name}`;
+        btn.addEventListener('click', async () => {
+          const roll = rollDie();
+          const mIdx = gameState.team.findIndex(t => t.id === m.id);
+          const prev = gameState.team[mIdx].diceRoll || 0;
+          gameState.team[mIdx].diceRoll = prev + roll;
+          gameState.team[mIdx].totalVelocity = (gameState.team[mIdx].totalVelocity || 0) + roll;
+          gameState.hand.splice(idx, 1);
+          addLog(`📚 Training bonus: ${m.name} rolled an extra ${roll}!`, 'event');
+          showNotif(card);
+          await saveState();
+        });
+        el.appendChild(btn);
+      });
+
+    // --- CANCEL ONE DIE (e9 business trip / e10 sick) ---
+    } else if (eff.kind === 'cancel_one_die') {
+      const rolledDevs = gameState.team.filter(m => m.role === 'DEV' && m.diceRoll !== null);
+      if (rolledDevs.length > 0) {
+        const label = document.createElement('div');
+        label.style.cssText = 'font-size:10px;color:var(--text2);margin-bottom:4px';
+        label.textContent = 'Which developer is affected?';
+        el.appendChild(label);
+        rolledDevs.forEach(m => {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-sm btn-danger';
+          btn.style.marginBottom = '4px';
+          btn.style.display = 'block';
+          btn.textContent = `${m.avatar} ${m.name} (rolled ${m.diceRoll})`;
+          btn.addEventListener('click', async () => {
+            const mIdx = gameState.team.findIndex(t => t.id === m.id);
+            gameState.team[mIdx].totalVelocity = Math.max(0, (gameState.team[mIdx].totalVelocity || 0) - m.diceRoll);
+            gameState.team[mIdx].diceRoll = null;
+            gameState.hand.splice(idx, 1);
+            addLog(`🤒 ${m.name}'s die roll cancelled (${card.id === 'e9' ? 'business trip' : 'sick day'})`, 'event');
+            showNotif(card);
+            await saveState();
+          });
+          el.appendChild(btn);
+        });
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm btn-secondary';
+        btn.textContent = 'Dismiss (no dice to cancel)';
+        btn.addEventListener('click', async () => { gameState.hand.splice(idx, 1); await saveState(); });
+        el.appendChild(btn);
+      }
+
+    // --- REMOVE BLOCKER (e2 guru) ---
+    } else if (eff.kind === 'remove_blocker') {
+      const blockedStories = gameState.sprintBacklog.filter(s => s.blockers && s.blockers.length > 0);
+      if (blockedStories.length > 0) {
+        const label = document.createElement('div');
+        label.style.cssText = 'font-size:10px;color:var(--text2);margin-bottom:4px';
+        label.textContent = 'Remove blocker from which story?';
+        el.appendChild(label);
+        blockedStories.forEach(story => {
+          const btn = document.createElement('button');
+          btn.className = 'btn btn-sm btn-success';
+          btn.style.marginBottom = '4px';
+          btn.style.display = 'block';
+          btn.textContent = `🔓 "${story.title.substring(0,22)}..."`;
+          btn.addEventListener('click', async () => {
+            const storyIdx = gameState.sprintBacklog.findIndex(s => s.id === story.id);
+            gameState.sprintBacklog[storyIdx].blockers.shift();
+            gameState.hand.splice(idx, 1);
+            addLog(`🧙 Dev guru removed blocker from "${story.title}"`, 'solution');
+            showNotif(card);
+            await saveState();
+          });
+          el.appendChild(btn);
+        });
+      } else {
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-sm btn-secondary';
+        btn.textContent = 'Dismiss (no blockers)';
+        btn.addEventListener('click', async () => { gameState.hand.splice(idx, 1); await saveState(); });
+        el.appendChild(btn);
+      }
+
+    // --- DRAW CARD (e11 overtime) ---
+    } else if (eff.kind === 'draw_card') {
       const btn = document.createElement('button');
       btn.className = 'btn btn-sm btn-success';
-      btn.style.marginTop = '8px';
+      btn.textContent = '🃏 Draw extra card';
+      btn.addEventListener('click', async () => {
+        if (!gameState.deck || gameState.deck.length === 0) gameState.deck = shuffle(ALL_CARDS);
+        const newCard = gameState.deck.splice(0, 1)[0];
+        gameState.hand.splice(idx, 1);
+        gameState.hand.push(newCard);
+        addLog(`⏰ Overtime! Drew: ${newCard.type.toUpperCase()} — ${newCard.text.substring(0,50)}...`, 'event');
+        showNotif(newCard);
+        await saveState();
+      });
+      el.appendChild(btn);
+
+    // --- INFO / fallback (e4, e12, solutions) ---
+    } else {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-success';
       btn.textContent = '▶ Apply & Discard';
       btn.addEventListener('click', async () => {
         gameState.hand.splice(idx, 1);
@@ -713,6 +980,7 @@ function createSprintScreen() {
       });
       el.appendChild(btn);
     }
+
     handDiv.appendChild(el);
   });
 
@@ -868,23 +1136,7 @@ function createSprintStoryCard(s, totalDevDice) {
       actions.appendChild(doneBtn);
     }
 
-    // Add problem blocker from hand
-    const problemsInHand = (gameState.hand || []).filter(c => c.type === 'problem');
-    if (problemsInHand.length > 0 && (!s.blockers || s.blockers.length === 0)) {
-      const blockBtn = document.createElement('button');
-      blockBtn.className = 'btn btn-sm btn-danger';
-      blockBtn.textContent = '⚠ Apply Problem';
-      blockBtn.addEventListener('click', async () => {
-        const p = problemsInHand[0];
-        const idx = gameState.sprintBacklog.findIndex(x => x.id === s.id);
-        if (!gameState.sprintBacklog[idx].blockers) gameState.sprintBacklog[idx].blockers = [];
-        gameState.sprintBacklog[idx].blockers.push(p);
-        gameState.hand = gameState.hand.filter(c => c.id !== p.id);
-        addLog(`⛔ Problem applied to "${s.title}": ${p.text.substring(0, 60)}...`, 'problem');
-        await saveState();
-      });
-      actions.appendChild(blockBtn);
-    }
+    // Problems are now applied directly from the Hand panel with smart targeting
 
     if (s.blockers && s.blockers.length > 0) {
       const unblockBtn = document.createElement('button');
