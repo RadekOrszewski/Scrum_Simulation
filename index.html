@@ -3,755 +3,28 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Scrum Card Game — Online Simulation</title>
+<title>Scrum Card Game — Multiplayer</title>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
-<style>
-  :root {
-    --bg: #0f0f14;
-    --surface: #16161f;
-    --surface2: #1e1e2a;
-    --surface3: #252535;
-    --border: #2a2a3d;
-    --accent: #7c6af7;
-    --accent2: #f7c26a;
-    --accent3: #6af7c2;
-    --danger: #f76a6a;
-    --text: #e8e8f0;
-    --text2: #9090b0;
-    --text3: #6060808;
-    --card-event: #2a1f0f;
-    --card-event-border: #f7c26a;
-    --card-problem: #1f0f0f;
-    --card-problem-border: #f76a6a;
-    --card-solution: #0f1f14;
-    --card-solution-border: #6af7c2;
-    --card-story: #0f1020;
-    --card-story-border: #7c6af7;
-    --shadow: 0 8px 32px rgba(0,0,0,0.5);
-  }
+<script type="module">
+// =====================================================
+// FIREBASE SETUP
+// =====================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, set, get, onValue, update, push } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyB5Q5-NSlNyPK6WOHEJfh2YG9dqha_MBf8",
+  authDomain: "experience-scrum-in-action.firebaseapp.com",
+  databaseURL: "https://experience-scrum-in-action-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "experience-scrum-in-action",
+  storageBucket: "experience-scrum-in-action.firebasestorage.app",
+  messagingSenderId: "814282380965",
+  appId: "1:814282380965:web:7b3b68b0c2903da7085f4c"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getDatabase(firebaseApp);
 
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  body {
-    font-family: 'Syne', sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* NOISE OVERLAY */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.4;
-  }
-
-  .app { position: relative; z-index: 1; }
-
-  /* HEADER */
-  header {
-    padding: 20px 32px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(15,15,20,0.8);
-    backdrop-filter: blur(12px);
-    position: sticky;
-    top: 0;
-    z-index: 100;
-  }
-
-  .logo {
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.5px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .logo .badge {
-    background: var(--accent);
-    color: white;
-    font-family: 'Space Mono', monospace;
-    font-size: 10px;
-    padding: 2px 7px;
-    border-radius: 4px;
-    letter-spacing: 0.5px;
-  }
-
-  .phase-indicator {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-  }
-
-  .phase-dot {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: var(--border);
-    transition: all 0.3s;
-  }
-  .phase-dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
-  .phase-dot.done { background: var(--accent3); }
-
-  /* MAIN LAYOUT */
-  .main {
-    display: grid;
-    grid-template-columns: 300px 1fr 280px;
-    gap: 0;
-    min-height: calc(100vh - 65px);
-  }
-
-  /* PANELS */
-  .panel {
-    border-right: 1px solid var(--border);
-    padding: 20px;
-    overflow-y: auto;
-    max-height: calc(100vh - 65px);
-  }
-
-  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
-
-  .panel-title {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--text2);
-    margin-bottom: 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .panel-title .dot {
-    width: 6px; height: 6px;
-    border-radius: 50%;
-    background: var(--accent);
-  }
-
-  /* CARDS */
-  .story-card {
-    background: var(--card-story);
-    border: 1px solid var(--card-story-border);
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 8px;
-    cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
-  }
-
-  .story-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(124,106,247,0.2); }
-  .story-card.selected { border-color: var(--accent); background: rgba(124,106,247,0.1); }
-  .story-card.in-sprint { border-color: var(--accent2); background: rgba(247,194,106,0.05); }
-  .story-card.done { border-color: var(--accent3); background: rgba(106,247,194,0.05); opacity: 0.7; }
-  .story-card.blocked { border-color: var(--danger); background: rgba(247,106,106,0.05); }
-
-  .story-tag {
-    font-family: 'Space Mono', monospace;
-    font-size: 9px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    display: inline-block;
-    margin-bottom: 6px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-  }
-
-  .tag-story { background: rgba(124,106,247,0.2); color: var(--accent); }
-  .tag-debt { background: rgba(247,106,106,0.2); color: var(--danger); }
-
-  .story-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
-  .story-desc { font-size: 11px; color: var(--text2); line-height: 1.4; }
-
-  .story-effort {
-    margin-top: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .effort-bar {
-    flex: 1;
-    height: 4px;
-    background: var(--border);
-    border-radius: 2px;
-    overflow: hidden;
-    margin-right: 10px;
-  }
-
-  .effort-fill {
-    height: 100%;
-    background: var(--accent);
-    border-radius: 2px;
-    transition: width 0.5s;
-  }
-
-  .effort-fill.low { background: var(--accent3); }
-  .effort-fill.medium { background: var(--accent2); }
-  .effort-fill.high { background: var(--danger); }
-
-  .effort-num {
-    font-family: 'Space Mono', monospace;
-    font-size: 11px;
-    color: var(--accent2);
-    white-space: nowrap;
-  }
-
-  /* EVENT/PROBLEM/SOLUTION CARDS */
-  .event-card {
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 8px;
-    font-size: 12px;
-    line-height: 1.5;
-    cursor: pointer;
-    transition: all 0.2s;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .event-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0;
-    width: 3px;
-    height: 100%;
-  }
-
-  .event-card.event { background: var(--card-event); border: 1px solid var(--card-event-border); }
-  .event-card.event::before { background: var(--card-event-border); }
-  .event-card.problem { background: var(--card-problem); border: 1px solid var(--card-problem-border); }
-  .event-card.problem::before { background: var(--card-problem-border); }
-  .event-card.solution { background: var(--card-solution); border: 1px solid var(--card-solution-border); }
-  .event-card.solution::before { background: var(--card-solution-border); }
-
-  .event-card:hover { transform: scale(1.02); }
-
-  .card-type-label {
-    font-family: 'Space Mono', monospace;
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 1.5px;
-    margin-bottom: 6px;
-    opacity: 0.8;
-  }
-
-  .event { color: var(--card-event-border); }
-  .problem { color: var(--card-problem-border); }
-  .solution { color: var(--card-solution-border); }
-
-  /* TEAM MEMBERS */
-  .member {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px;
-    margin-bottom: 8px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .member-avatar {
-    width: 36px; height: 36px;
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    flex-shrink: 0;
-  }
-
-  .member-info { flex: 1; min-width: 0; }
-  .member-name { font-size: 13px; font-weight: 700; }
-  .member-role { font-size: 10px; color: var(--text2); font-family: 'Space Mono', monospace; }
-
-  .member-dice {
-    font-family: 'Space Mono', monospace;
-    font-size: 20px;
-    color: var(--accent2);
-    min-width: 28px;
-    text-align: center;
-  }
-
-  /* DICE */
-  .dice-btn {
-    background: var(--surface3);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 6px 10px;
-    color: var(--text);
-    font-family: 'Space Mono', monospace;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .dice-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .dice-btn:active { transform: scale(0.95); }
-  .dice-btn.rolling { animation: shake 0.3s; }
-
-  @keyframes shake {
-    0%,100% { transform: rotate(0); }
-    25% { transform: rotate(-5deg); }
-    75% { transform: rotate(5deg); }
-  }
-
-  /* BUTTONS */
-  .btn {
-    padding: 10px 18px;
-    border-radius: 6px;
-    border: none;
-    font-family: 'Syne', sans-serif;
-    font-weight: 700;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .btn-primary { background: var(--accent); color: white; }
-  .btn-primary:hover { background: #9080ff; transform: translateY(-1px); }
-  .btn-secondary { background: var(--surface3); color: var(--text); border: 1px solid var(--border); }
-  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
-  .btn-danger { background: rgba(247,106,106,0.15); color: var(--danger); border: 1px solid var(--danger); }
-  .btn-success { background: rgba(106,247,194,0.15); color: var(--accent3); border: 1px solid var(--accent3); }
-  .btn-sm { padding: 6px 12px; font-size: 11px; }
-  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
-
-  /* SPRINT BOARD */
-  .sprint-board {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 12px;
-    padding: 16px;
-  }
-
-  .board-col {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 12px;
-    min-height: 300px;
-  }
-
-  .board-col-title {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    color: var(--text2);
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  /* PHASE OVERLAY */
-  .phase-header {
-    padding: 24px 32px;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: linear-gradient(135deg, rgba(124,106,247,0.05), transparent);
-  }
-
-  .phase-name {
-    font-size: 28px;
-    font-weight: 800;
-    letter-spacing: -1px;
-  }
-
-  .phase-desc { color: var(--text2); font-size: 13px; margin-top: 4px; }
-
-  .sprint-counter {
-    font-family: 'Space Mono', monospace;
-    font-size: 12px;
-    color: var(--accent2);
-    background: rgba(247,194,106,0.1);
-    padding: 6px 12px;
-    border-radius: 6px;
-    border: 1px solid rgba(247,194,106,0.2);
-  }
-
-  /* METRICS */
-  .metric {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px;
-    margin-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  .metric-label { font-size: 11px; color: var(--text2); }
-  .metric-value {
-    font-family: 'Space Mono', monospace;
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--accent2);
-  }
-
-  /* MODAL */
-  .modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.8);
-    backdrop-filter: blur(8px);
-    z-index: 1000;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    animation: fadeIn 0.2s;
-  }
-
-  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-  .modal {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 28px;
-    width: 90%;
-    max-width: 520px;
-    animation: slideUp 0.3s;
-    box-shadow: var(--shadow);
-    max-height: 90vh;
-    overflow-y: auto;
-  }
-
-  @keyframes slideUp {
-    from { transform: translateY(20px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-  }
-
-  .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
-  .modal-desc { color: var(--text2); font-size: 13px; line-height: 1.6; margin-bottom: 20px; }
-
-  /* LOG */
-  .log-entry {
-    padding: 8px 10px;
-    border-left: 2px solid var(--border);
-    margin-bottom: 6px;
-    font-size: 11px;
-    color: var(--text2);
-    line-height: 1.4;
-  }
-
-  .log-entry.event { border-color: var(--card-event-border); color: var(--card-event-border); }
-  .log-entry.problem { border-color: var(--danger); color: var(--danger); }
-  .log-entry.solution { border-color: var(--accent3); color: var(--accent3); }
-  .log-entry.dice { border-color: var(--accent); }
-  .log-entry.system { border-color: var(--accent2); color: var(--accent2); font-weight: 700; }
-
-  /* SETUP SCREEN */
-  .setup-screen {
-    min-height: calc(100vh - 65px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 40px;
-  }
-
-  .setup-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 40px;
-    width: 100%;
-    max-width: 680px;
-    box-shadow: var(--shadow);
-  }
-
-  .setup-title { font-size: 36px; font-weight: 800; letter-spacing: -1px; margin-bottom: 8px; }
-  .setup-sub { color: var(--text2); font-size: 14px; margin-bottom: 32px; }
-
-  .input-group { margin-bottom: 16px; }
-  .input-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text2); margin-bottom: 6px; display: block; }
-
-  input[type="text"] {
-    width: 100%;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 14px;
-    color: var(--text);
-    font-family: 'Syne', sans-serif;
-    font-size: 14px;
-    transition: border-color 0.2s;
-    outline: none;
-  }
-
-  input[type="text"]:focus { border-color: var(--accent); }
-
-  .members-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 16px;
-  }
-
-  .member-input {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .role-badge {
-    font-size: 9px;
-    padding: 3px 7px;
-    border-radius: 4px;
-    font-weight: 700;
-    letter-spacing: 0.5px;
-    white-space: nowrap;
-    font-family: 'Space Mono', monospace;
-  }
-
-  .role-po { background: rgba(124,106,247,0.2); color: var(--accent); }
-  .role-sm { background: rgba(247,194,106,0.2); color: var(--accent2); }
-  .role-dev { background: rgba(106,247,194,0.2); color: var(--accent3); }
-
-  /* RETRO */
-  .retro-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 16px;
-    padding: 16px;
-  }
-
-  .retro-col {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 16px;
-  }
-
-  .retro-col-title {
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .retro-item {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 10px;
-    margin-bottom: 6px;
-    font-size: 12px;
-    line-height: 1.4;
-  }
-
-  /* DAILY SECTION */
-  .daily-section {
-    padding: 16px;
-  }
-
-  .day-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 16px;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .day-badge {
-    font-family: 'Space Mono', monospace;
-    font-size: 11px;
-    background: var(--surface3);
-    border: 1px solid var(--border);
-    padding: 4px 10px;
-    border-radius: 4px;
-    color: var(--accent2);
-  }
-
-  /* NOTIFICATION */
-  .notification {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 20px;
-    max-width: 340px;
-    z-index: 2000;
-    animation: slideInRight 0.3s;
-    box-shadow: var(--shadow);
-  }
-
-  @keyframes slideInRight {
-    from { transform: translateX(100%); opacity: 0; }
-    to { transform: translateX(0); opacity: 1; }
-  }
-
-  .notification.event { border-color: var(--card-event-border); }
-  .notification.problem { border-color: var(--danger); }
-  .notification.solution { border-color: var(--accent3); }
-
-  .notif-type { font-size: 9px; font-weight: 700; letter-spacing: 2px; margin-bottom: 6px; }
-  .notif-text { font-size: 13px; line-height: 1.5; }
-
-  /* SCROLLBARS */
-  ::-webkit-scrollbar { width: 4px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
-
-  /* SEPARATOR */
-  .sep { height: 1px; background: var(--border); margin: 16px 0; }
-
-  /* BADGE COUNTER */
-  .count-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: white;
-    font-family: 'Space Mono', monospace;
-    font-size: 10px;
-    min-width: 18px;
-    height: 18px;
-    border-radius: 9px;
-    padding: 0 4px;
-  }
-
-  /* VELOCITY BAR */
-  .velocity-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-bottom: 10px;
-  }
-
-  .velocity-name { font-size: 12px; min-width: 80px; }
-  .velocity-bar-wrap { flex: 1; height: 8px; background: var(--surface3); border-radius: 4px; overflow: hidden; }
-  .velocity-bar-fill { height: 100%; border-radius: 4px; background: var(--accent); transition: width 1s; }
-  .velocity-num { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent2); min-width: 30px; text-align: right; }
-
-  /* DRAG HIGHLIGHT */
-  .drag-over { border-color: var(--accent) !important; background: rgba(124,106,247,0.05) !important; }
-
-  .blocker-badge {
-    display: inline-block;
-    background: var(--danger);
-    color: white;
-    font-size: 9px;
-    padding: 1px 5px;
-    border-radius: 3px;
-    font-family: 'Space Mono', monospace;
-    margin-left: 6px;
-    vertical-align: middle;
-  }
-
-  .card-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-
-  select {
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    padding: 8px 12px;
-    color: var(--text);
-    font-family: 'Syne', sans-serif;
-    font-size: 13px;
-    outline: none;
-    cursor: pointer;
-    width: 100%;
-    margin-bottom: 12px;
-  }
-
-  select:focus { border-color: var(--accent); }
-
-  textarea {
-    width: 100%;
-    background: var(--surface2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 14px;
-    color: var(--text);
-    font-family: 'Syne', sans-serif;
-    font-size: 13px;
-    outline: none;
-    resize: vertical;
-    min-height: 80px;
-    line-height: 1.5;
-  }
-
-  textarea:focus { border-color: var(--accent); }
-
-  .progress-ring { transform: rotate(-90deg); }
-  .progress-ring-circle { transition: stroke-dashoffset 0.5s; }
-
-  /* WELCOME HERO */
-  .hero-glow {
-    position: absolute;
-    width: 400px; height: 400px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(124,106,247,0.15), transparent 70%);
-    top: -100px; right: -100px;
-    pointer-events: none;
-  }
-
-  .full-center {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 60px 20px;
-    text-align: center;
-  }
-
-  .sprint-tabs {
-    display: flex;
-    gap: 2px;
-    background: var(--surface2);
-    border-radius: 8px;
-    padding: 3px;
-    margin-bottom: 16px;
-  }
-
-  .sprint-tab {
-    padding: 6px 14px;
-    border-radius: 5px;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    color: var(--text2);
-    transition: all 0.2s;
-    border: none;
-    background: transparent;
-    font-family: 'Syne', sans-serif;
-  }
-
-  .sprint-tab.active { background: var(--surface3); color: var(--text); }
-
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-</style>
-</head>
-<body>
-<div class="app" id="root"></div>
-
-<script>
 // =====================================================
 // GAME DATA
 // =====================================================
@@ -773,12 +46,12 @@ const STORIES = [
 const EVENTS = [
   { id: 'e1', type: 'event', text: "There's a change on the business side. Implementation of the new req will take 8 more hours. Add it to the current effort left of the story." },
   { id: 'e2', type: 'event', text: "Software development guru is visiting your team. There's no problem she can't solve! You discard one of the current problems." },
-  { id: 'e3', type: 'event', text: "There's an emergency bug on production. The whole team needs to take care of it now! You all loose 1 day." },
+  { id: 'e3', type: 'event', text: "There's an emergency bug on production. The whole team needs to take care of it now! You all lose 1 day." },
   { id: 'e4', type: 'event', text: "During a coffee talk your colleague told you about a solution for your current issue." },
   { id: 'e5', type: 'event', text: "Wrong estimation. You need to add 12 more hours to this story." },
   { id: 'e6', type: 'event', text: "Oh what a party! You celebrated as a team last night. Deduct 1 point from each rolled dice today." },
   { id: 'e7', type: 'event', text: "Work from home. No one disturbs you. You're super effective. Add 4 points to your today's die roll." },
-  { id: 'e8', type: 'event', text: "You participated in the requirement engineering training. Now you know how to split stories in a better way. You have an additional die to roll today." },
+  { id: 'e8', type: 'event', text: "You participated in the requirement engineering training. You have an additional die to roll today." },
   { id: 'e9', type: 'event', text: "Business trip. Due to a delayed flight you won't make it to the office today. It cancels your last die roll. Restore the effort left." },
   { id: 'e10', type: 'event', text: "A stomach bug. You can't work today." },
   { id: 'e11', type: 'event', text: "Working overtime. Pull one more card for this story." },
@@ -786,38 +59,38 @@ const EVENTS = [
 ];
 
 const PROBLEMS = [
-  { id: 'p1', type: 'problem', text: "Chief Security Officer changed the policy, which influences your design and architecture. You need to adapt to it. Add 12 hrs and discard it." },
+  { id: 'p1', type: 'problem', text: "Chief Security Officer changed the policy. Add 12 hrs and discard it." },
   { id: 'p2', type: 'problem', text: "The PO is gone for a training until the end of this Sprint. You can't find missing details." },
   { id: 'p3', type: 'problem', text: "The server is not stable. You cannot continue now and you need to wait until next morning." },
   { id: 'p4', type: 'problem', text: "You have a really bad day and you can't agree with the team on the code review process." },
   { id: 'p5', type: 'problem', text: "The tests do not pass. In order to meet the Definition of Done you need to add 8 more hours of effort." },
-  { id: 'p6', type: 'problem', text: "AWS is down, so is your requirement management tool. You can't finish the story as you don't have a spec. Wait until tomorrow and then discard it." },
-  { id: 'p7', type: 'problem', text: "The story you're working on is missing some acceptance criteria. You need to talk to the PO. It will take 6 more hours." },
-  { id: 'p8', type: 'problem', text: "No one in the team can solve the problem. You spend half a day googling for a solution. Add 6 more hours of effort." },
+  { id: 'p6', type: 'problem', text: "AWS is down. You can't finish the story as you don't have a spec. Wait until tomorrow and then discard it." },
+  { id: 'p7', type: 'problem', text: "The story is missing some acceptance criteria. You need to talk to the PO. It will take 6 more hours." },
+  { id: 'p8', type: 'problem', text: "No one in the team can solve the problem. You spend half a day googling. Add 6 more hours of effort." },
   { id: 'p9', type: 'problem', text: "You are really tired. You constantly make more and more mistakes." },
   { id: 'p10', type: 'problem', text: "External provider designed their service inconsistently to the spec. The integration doesn't work." },
 ];
 
 const SOLUTIONS = [
   { id: 's1', type: 'solution', text: "Work in pair. Talking about a challenge and trying a new approach together led to finding a solution!" },
-  { id: 's2', type: 'solution', text: "Organize a conference call with the external provider and make sure he knows what is currently needed by the product." },
-  { id: 's3', type: 'solution', text: "Sending a less experienced colleague to a training in the HQ lead to good learning. Now s/he's independent in his/her work!" },
+  { id: 's2', type: 'solution', text: "Organize a conference call with the external provider and make sure he knows what is currently needed." },
+  { id: 's3', type: 'solution', text: "Sending a less experienced colleague to a training in the HQ lead to good learning. Now s/he's independent!" },
   { id: 's4', type: 'solution', text: "Ask your boss for some help. It seems he solves the problem immediately." },
   { id: 's5', type: 'solution', text: "A short retrospective organized on the fly helped us to align the ways of working." },
   { id: 's6', type: 'solution', text: "On Scrum Master request an experienced engineer joins us to share some insights." },
-  { id: 's7', type: 'solution', text: "Automating some part of our work (deployment, tests) added us some speed! Reduce 2 hrs each day from each task." },
+  { id: 's7', type: 'solution', text: "Automating some part of our work added us some speed! Reduce 2 hrs each day from each task." },
   { id: 's8', type: 'solution', text: "Clear and common goals. We asked the PO about business needs. Now we know how to complete the story." },
   { id: 's9', type: 'solution', text: "Have some rest. It may influence positively on your attitude." },
-  { id: 's10', type: 'solution', text: "Instead of trying to solve the problem on your own you have used #ineedhelp channel on Slack and the teams explained you missing domain knowledge." },
-  { id: 's11', type: 'solution', text: "On Scrum Master request an experienced engineer joins us to share some insights." },
-  { id: 's12', type: 'solution', text: "Developers and PO meet to discuss missing requirements. Now everything is clear." },
-  { id: 's13', type: 'solution', text: "Additional team member joins you for a day. You may roll a die one more time now or later." },
+  { id: 's10', type: 'solution', text: "Used #ineedhelp channel on Slack and the teams explained you missing domain knowledge." },
+  { id: 's11', type: 'solution', text: "Developers and PO meet to discuss missing requirements. Now everything is clear." },
+  { id: 's12', type: 'solution', text: "Additional team member joins you for a day. You may roll a die one more time now or later." },
 ];
 
 const ALL_CARDS = [...EVENTS, ...PROBLEMS, ...SOLUTIONS];
-
-const MEMBER_AVATARS = ['🦊','🐺','🦁','🐯','🐻','🦅','🦋','🐬'];
-const ROLE_COLORS = { PO: 'role-po', SM: 'role-sm', DEV: 'role-dev' };
+const MEMBER_AVATARS = ['🦊','🐺','🦁','🐯','🐻','🦅'];
+const ROOMS = ['Team Alpha', 'Team Beta', 'Team Gamma'];
+const ROOM_COLORS = ['#7c6af7', '#f7c26a', '#6af7c2'];
+const ROOM_IDS = ['alpha', 'beta', 'gamma'];
 
 function shuffle(arr) {
   const a = [...arr];
@@ -830,290 +103,367 @@ function shuffle(arr) {
 
 function rollDie() { return Math.floor(Math.random() * 6) + 1; }
 
-function drawCard(deck) {
-  if (!deck.length) return null;
-  return deck.splice(0, 1)[0];
+function freshGameState(teamName) {
+  return {
+    teamName,
+    phase: 'setup',
+    sprint: 1,
+    day: 1,
+    sprintGoal: '',
+    backlog: JSON.parse(JSON.stringify(STORIES)),
+    sprintBacklog: [],
+    hand: [],
+    log: [],
+    retroNotes: { well: [], bad: [], improve: [] },
+    sprintHistory: [],
+    team: [
+      { id: 0, name: '', role: 'PO', avatar: MEMBER_AVATARS[0], diceRoll: null, totalVelocity: 0 },
+      { id: 1, name: '', role: 'SM', avatar: MEMBER_AVATARS[1], diceRoll: null, totalVelocity: 0 },
+      { id: 2, name: '', role: 'DEV', avatar: MEMBER_AVATARS[2], diceRoll: null, totalVelocity: 0 },
+      { id: 3, name: '', role: 'DEV', avatar: MEMBER_AVATARS[3], diceRoll: null, totalVelocity: 0 },
+      { id: 4, name: '', role: 'DEV', avatar: MEMBER_AVATARS[4], diceRoll: null, totalVelocity: 0 },
+      { id: 5, name: '', role: 'DEV', avatar: MEMBER_AVATARS[5], diceRoll: null, totalVelocity: 0 },
+    ],
+    deck: shuffle(ALL_CARDS),
+    lastUpdated: Date.now(),
+  };
 }
 
 // =====================================================
-// GAME STATE
+// APP STATE
 // =====================================================
-let state = {
-  phase: 'setup', // setup, refinement, planning, sprint, review, retro, done
-  sprint: 1,
-  day: 1,
-  team: [],
-  teamName: '',
-  backlog: JSON.parse(JSON.stringify(STORIES)),
-  sprintBacklog: [],
-  inProgress: [],
-  done: [],
-  deck: shuffle(ALL_CARDS),
-  log: [],
-  sprintGoal: '',
-  hand: [], // drawn cards available
-  notification: null,
-  retroNotes: { well: [], bad: [], improve: [] },
-  sprintHistory: [], // [{sprint, forecast, review, stories}]
-  dailyDone: [false, false, false],
-};
+let currentRoom = null; // 'alpha' | 'beta' | 'gamma'
+let gameState = null;
+let unsubscribe = null;
+let notification = null;
+let notifTimeout = null;
+let isUpdating = false; // prevent write loops
 
 // =====================================================
-// RENDER ENGINE
+// FIREBASE SYNC
+// =====================================================
+async function joinRoom(roomId) {
+  currentRoom = roomId;
+  const roomRef = ref(db, `rooms/${roomId}`);
+
+  // Check if room exists, if not create fresh state
+  const snap = await get(roomRef);
+  if (!snap.exists()) {
+    const teamName = ROOMS[ROOM_IDS.indexOf(roomId)];
+    await set(roomRef, freshGameState(teamName));
+  }
+
+  // Subscribe to live updates
+  if (unsubscribe) unsubscribe();
+  unsubscribe = onValue(roomRef, (snapshot) => {
+    if (snapshot.exists()) {
+      gameState = snapshot.val();
+      // Fix arrays that Firebase turns into objects
+      if (gameState.backlog && !Array.isArray(gameState.backlog)) gameState.backlog = Object.values(gameState.backlog);
+      if (gameState.sprintBacklog && !Array.isArray(gameState.sprintBacklog)) gameState.sprintBacklog = Object.values(gameState.sprintBacklog);
+      if (gameState.hand && !Array.isArray(gameState.hand)) gameState.hand = Object.values(gameState.hand);
+      if (gameState.log && !Array.isArray(gameState.log)) gameState.log = Object.values(gameState.log);
+      if (gameState.deck && !Array.isArray(gameState.deck)) gameState.deck = Object.values(gameState.deck);
+      if (gameState.team && !Array.isArray(gameState.team)) gameState.team = Object.values(gameState.team);
+      if (gameState.sprintHistory && !Array.isArray(gameState.sprintHistory)) gameState.sprintHistory = Object.values(gameState.sprintHistory);
+      if (gameState.retroNotes) {
+        if (gameState.retroNotes.well && !Array.isArray(gameState.retroNotes.well)) gameState.retroNotes.well = Object.values(gameState.retroNotes.well);
+        if (gameState.retroNotes.bad && !Array.isArray(gameState.retroNotes.bad)) gameState.retroNotes.bad = Object.values(gameState.retroNotes.bad);
+        if (gameState.retroNotes.improve && !Array.isArray(gameState.retroNotes.improve)) gameState.retroNotes.improve = Object.values(gameState.retroNotes.improve);
+      }
+      render();
+    }
+  });
+}
+
+async function saveState() {
+  if (!currentRoom || !gameState) return;
+  gameState.lastUpdated = Date.now();
+  await set(ref(db, `rooms/${currentRoom}`), gameState);
+}
+
+function addLog(text, type = '') {
+  if (!gameState.log) gameState.log = [];
+  gameState.log.push({ text, type, ts: Date.now() });
+  if (gameState.log.length > 50) gameState.log = gameState.log.slice(-50);
+}
+
+function showNotif(card) {
+  notification = card;
+  if (notifTimeout) clearTimeout(notifTimeout);
+  notifTimeout = setTimeout(() => { notification = null; renderNotification(); }, 6000);
+  renderNotification();
+}
+
+function renderNotification() {
+  const existing = document.getElementById('notif-container');
+  if (existing) existing.remove();
+  if (!notification) return;
+  const n = notification;
+  const div = document.createElement('div');
+  div.id = 'notif-container';
+  div.className = `notification ${n.type}`;
+  div.innerHTML = `
+    <div class="notif-type ${n.type}">${n.type.toUpperCase()}</div>
+    <div class="notif-text">${n.text}</div>
+    <button onclick="this.parentElement.remove()" style="margin-top:8px;background:transparent;border:1px solid rgba(255,255,255,0.2);border-radius:4px;color:inherit;padding:4px 10px;cursor:pointer;font-family:inherit;font-size:11px">Dismiss</button>
+  `;
+  document.body.appendChild(div);
+}
+
+// =====================================================
+// RENDER
 // =====================================================
 function render() {
   const root = document.getElementById('root');
   root.innerHTML = '';
-  
-  // Header
-  const header = createHeader();
-  root.appendChild(header);
-
-  // Notification
-  if (state.notification) {
-    root.appendChild(createNotification());
+  if (!currentRoom || !gameState) {
+    root.appendChild(createLobby());
+    return;
   }
-
-  // Phase content
+  root.appendChild(createHeader());
   const main = document.createElement('div');
-  main.className = 'app';
-  
-  if (state.phase === 'setup') {
-    main.appendChild(createSetupScreen());
-  } else {
-    main.appendChild(createGameScreen());
-  }
-  
+  const phase = gameState.phase;
+  if (phase === 'setup') main.appendChild(createSetupScreen());
+  else if (phase === 'refinement') main.appendChild(createRefinementScreen());
+  else if (phase === 'planning') main.appendChild(createPlanningScreen());
+  else if (phase === 'sprint') main.appendChild(createSprintScreen());
+  else if (phase === 'review') main.appendChild(createReviewScreen());
+  else if (phase === 'retro') main.appendChild(createRetroScreen());
+  else if (phase === 'done') main.appendChild(createDoneScreen());
   root.appendChild(main);
 }
 
-function createHeader() {
-  const h = document.createElement('header');
-  const phases = ['setup','refinement','planning','sprint','review','retro'];
-  const currentIdx = phases.indexOf(state.phase);
-  
-  h.innerHTML = `
-    <div class="logo">
-      🃏 Scrum Card Game <span class="badge">ONLINE</span>
-    </div>
-    <div style="display:flex;align-items:center;gap:16px;">
-      ${state.teamName ? `<span style="font-size:13px;color:var(--text2)">${state.teamName}</span>` : ''}
-      ${state.phase !== 'setup' ? `<span class="sprint-counter">Sprint ${state.sprint} / 3</span>` : ''}
-      <div class="phase-indicator">
-        ${['Refinement','Planning','Sprint','Review','Retro'].map((p,i) => `
-          <div class="phase-dot ${currentIdx > i+1 ? 'done' : currentIdx === i+1 ? 'active' : ''}" title="${p}"></div>
+// =====================================================
+// LOBBY
+// =====================================================
+function createLobby() {
+  const div = document.createElement('div');
+  div.style.cssText = 'min-height:100vh;display:flex;align-items:center;justify-content:center;padding:40px;';
+  div.innerHTML = `
+    <div style="text-align:center;max-width:700px;width:100%">
+      <div style="font-size:72px;margin-bottom:16px">🃏</div>
+      <h1 style="font-size:44px;font-weight:800;letter-spacing:-2px;margin-bottom:8px">Scrum Card Game</h1>
+      <p style="color:var(--text2);font-size:15px;margin-bottom:48px">Select your team room to join the simulation</p>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:40px">
+        ${ROOMS.map((name, i) => `
+          <div class="room-card" data-room="${ROOM_IDS[i]}" style="
+            background:var(--surface);
+            border:2px solid ${ROOM_COLORS[i]}33;
+            border-radius:16px;padding:32px 20px;cursor:pointer;
+            transition:all 0.2s;position:relative;overflow:hidden;
+          " onmouseover="this.style.borderColor='${ROOM_COLORS[i]}';this.style.transform='translateY(-4px)'"
+             onmouseout="this.style.borderColor='${ROOM_COLORS[i]}33';this.style.transform='none'">
+            <div style="width:48px;height:48px;border-radius:12px;background:${ROOM_COLORS[i]}22;display:flex;align-items:center;justify-content:center;font-size:24px;margin:0 auto 16px">
+              ${['🦊','🐺','🦁'][i]}
+            </div>
+            <div style="font-size:18px;font-weight:800;margin-bottom:4px;color:${ROOM_COLORS[i]}">${name}</div>
+            <div style="font-size:12px;color:var(--text2)">Room ${i + 1}</div>
+            <div style="position:absolute;top:0;left:0;right:0;height:3px;background:${ROOM_COLORS[i]}"></div>
+          </div>
         `).join('')}
       </div>
+
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;text-align:left">
+        <div style="font-size:11px;font-weight:700;letter-spacing:2px;color:var(--text2);margin-bottom:12px">HOW IT WORKS</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;color:var(--text2)">
+          <div>🔄 <strong style="color:var(--text)">Live sync</strong> — all team members see the same board in real-time</div>
+          <div>🎲 <strong style="color:var(--text)">3 Sprints</strong> — Refinement → Planning → Daily Scrums → Review → Retro</div>
+          <div>🃏 <strong style="color:var(--text)">Cards</strong> — draw Events, Problems & Solutions that affect your sprint</div>
+          <div>🏆 <strong style="color:var(--text)">3 rooms</strong> — each group plays independently and in parallel</div>
+        </div>
+      </div>
+
+      <div style="margin-top:20px">
+        <button id="resetAllBtn" style="background:transparent;border:1px solid var(--border);border-radius:6px;padding:8px 16px;color:var(--text2);font-size:12px;cursor:pointer;font-family:inherit" 
+          onmouseover="this.style.borderColor='var(--danger)';this.style.color='var(--danger)'"
+          onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text2)'">
+          🗑 Reset All Rooms (Facilitator)
+        </button>
+      </div>
+    </div>
+  `;
+
+  div.querySelectorAll('.room-card').forEach(card => {
+    card.addEventListener('click', () => joinRoom(card.dataset.room));
+  });
+
+  div.querySelector('#resetAllBtn').addEventListener('click', async () => {
+    if (confirm('Reset ALL rooms? This will erase all game progress.')) {
+      for (const roomId of ROOM_IDS) {
+        const teamName = ROOMS[ROOM_IDS.indexOf(roomId)];
+        await set(ref(db, `rooms/${roomId}`), freshGameState(teamName));
+      }
+      alert('All rooms reset!');
+    }
+  });
+
+  return div;
+}
+
+// =====================================================
+// HEADER
+// =====================================================
+function createHeader() {
+  const h = document.createElement('header');
+  const roomIdx = ROOM_IDS.indexOf(currentRoom);
+  const phases = ['setup','refinement','planning','sprint','review','retro'];
+  const currentIdx = phases.indexOf(gameState.phase);
+  const color = ROOM_COLORS[roomIdx];
+
+  h.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px">
+      <span style="font-size:18px;font-weight:800;letter-spacing:-0.5px">🃏 Scrum Card Game</span>
+      <span style="background:${color}22;color:${color};border:1px solid ${color}44;font-family:'Space Mono',monospace;font-size:10px;padding:3px 10px;border-radius:4px;font-weight:700">${ROOMS[roomIdx]}</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:16px">
+      <span style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);background:rgba(247,194,106,0.1);padding:5px 10px;border-radius:5px;border:1px solid rgba(247,194,106,0.2)">Sprint ${gameState.sprint}/3 · Day ${gameState.day}</span>
+      <div style="display:flex;gap:5px">
+        ${['Refine','Plan','Sprint','Review','Retro'].map((p,i) => `
+          <div style="width:8px;height:8px;border-radius:50%;background:${currentIdx > i+1 ? 'var(--accent3)' : currentIdx === i+1 ? color : 'var(--border)'};box-shadow:${currentIdx===i+1?`0 0 8px ${color}`:''}" title="${p}"></div>
+        `).join('')}
+      </div>
+      <button onclick="window.leaveRoom()" style="background:transparent;border:1px solid var(--border);border-radius:5px;padding:5px 10px;color:var(--text2);font-size:11px;cursor:pointer;font-family:inherit">← Lobby</button>
     </div>
   `;
   return h;
 }
 
+window.leaveRoom = function() {
+  if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+  currentRoom = null;
+  gameState = null;
+  render();
+};
+
+// =====================================================
+// SETUP SCREEN (within room)
+// =====================================================
 function createSetupScreen() {
   const div = document.createElement('div');
-  div.className = 'setup-screen';
+  div.style.cssText = 'display:flex;align-items:center;justify-content:center;padding:60px 20px;min-height:calc(100vh - 65px)';
 
   const card = document.createElement('div');
-  card.className = 'setup-card';
-  card.style.position = 'relative';
-  card.style.overflow = 'hidden';
+  card.style.cssText = 'background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px;width:100%;max-width:600px;position:relative;overflow:hidden';
+
+  const roomIdx = ROOM_IDS.indexOf(currentRoom);
+  const color = ROOM_COLORS[roomIdx];
+
   card.innerHTML = `
-    <div class="hero-glow"></div>
-    <div style="position:relative;z-index:1">
-      <div style="font-size:48px;margin-bottom:12px">🃏</div>
-      <h1 class="setup-title">Scrum Card Game</h1>
-      <p class="setup-sub">Build your team, sprint through 3 rounds, and deliver value! Face events, solve problems, and retrospect like a real Scrum team.</p>
-      
-      <div class="input-group">
-        <label class="input-label">Team Name</label>
-        <input type="text" id="teamName" placeholder="e.g. Phoenix Squad" value="${state.teamName}">
-      </div>
+    <div style="position:absolute;top:0;left:0;right:0;height:4px;background:${color}"></div>
+    <div style="font-size:40px;margin-bottom:12px">${['🦊','🐺','🦁'][roomIdx]}</div>
+    <h2 style="font-size:28px;font-weight:800;letter-spacing:-1px;margin-bottom:4px">${ROOMS[roomIdx]}</h2>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:28px">Enter your team members' names to begin</p>
 
-      <div class="sep"></div>
-      <p class="input-label" style="margin-bottom:12px">Team Members (1 PO, 1 SM, 4 Developers)</p>
+    <div style="display:grid;gap:8px" id="member-inputs">
+      ${gameState.team.map((m, i) => `
+        <div style="display:flex;gap:10px;align-items:center">
+          <span style="background:${m.role==='PO'?'rgba(124,106,247,0.2)':m.role==='SM'?'rgba(247,194,106,0.2)':'rgba(106,247,194,0.2)'};color:${m.role==='PO'?'var(--accent)':m.role==='SM'?'var(--accent2)':'var(--accent3)'};font-family:'Space Mono',monospace;font-size:10px;padding:3px 8px;border-radius:4px;font-weight:700;min-width:36px;text-align:center">${m.role}</span>
+          <span style="font-size:20px">${m.avatar}</span>
+          <input type="text" data-member="${i}" placeholder="${m.role === 'PO' ? 'Product Owner' : m.role === 'SM' ? 'Scrum Master' : 'Developer ' + (i-1)} name" 
+            value="${m.name || ''}" 
+            style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px 12px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;outline:none"
+            onfocus="this.style.borderColor='${color}'" onblur="this.style.borderColor='var(--border)'">
+        </div>
+      `).join('')}
+    </div>
 
-      <div id="memberInputs">
-        ${[
-          {role:'PO', placeholder:'Product Owner name'},
-          {role:'SM', placeholder:'Scrum Master name'},
-          {role:'DEV', placeholder:'Developer 1 name'},
-          {role:'DEV', placeholder:'Developer 2 name'},
-          {role:'DEV', placeholder:'Developer 3 name'},
-          {role:'DEV', placeholder:'Developer 4 name'},
-        ].map((m, i) => `
-          <div class="member-input" style="margin-bottom:8px">
-            <span class="role-badge ${ROLE_COLORS[m.role]}">${m.role}</span>
-            <input type="text" class="member-name-input" data-idx="${i}" data-role="${m.role}" placeholder="${m.placeholder}" style="flex:1" value="${state.team[i] ? state.team[i].name : ''}">
-            <span style="font-size:20px">${MEMBER_AVATARS[i]}</span>
-          </div>
-        `).join('')}
-      </div>
-
-      <div class="sep"></div>
-      <div style="display:flex;gap:10px;justify-content:flex-end">
-        <button class="btn btn-primary" id="startBtn">Start Game →</button>
-      </div>
+    <div style="margin-top:24px;display:flex;justify-content:flex-end">
+      <button id="beginBtn" style="background:${color};color:white;border:none;border-radius:8px;padding:12px 24px;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;cursor:pointer;transition:opacity 0.2s" onmouseover="this.style.opacity='0.85'" onmouseout="this.style.opacity='1'">
+        Begin Refinement →
+      </button>
     </div>
   `;
 
-  card.querySelector('#startBtn').addEventListener('click', () => {
-    const teamName = card.querySelector('#teamName').value.trim() || 'Team Alpha';
-    const inputs = card.querySelectorAll('.member-name-input');
-    const roles = ['PO','SM','DEV','DEV','DEV','DEV'];
-    const members = [];
-    
-    inputs.forEach((inp, i) => {
-      const name = inp.value.trim() || inp.placeholder.replace(' name','');
-      members.push({
-        id: i,
-        name,
-        role: roles[i],
-        avatar: MEMBER_AVATARS[i],
-        diceRoll: null,
-        totalVelocity: 0,
-        blockers: [],
-        extraRoll: false,
-      });
+  card.querySelectorAll('input[data-member]').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const idx = parseInt(e.target.dataset.member);
+      gameState.team[idx].name = e.target.value;
     });
+  });
 
-    state.team = members;
-    state.teamName = teamName;
-    state.phase = 'refinement';
-    addLog('🚀 Game started! Welcome ' + teamName, 'system');
-    render();
+  card.querySelector('#beginBtn').addEventListener('click', async () => {
+    gameState.team.forEach((m, i) => {
+      if (!m.name) m.name = m.role === 'PO' ? 'Product Owner' : m.role === 'SM' ? 'Scrum Master' : `Developer ${i-1}`;
+    });
+    gameState.phase = 'refinement';
+    addLog(`🚀 ${ROOMS[ROOM_IDS.indexOf(currentRoom)]} started the game!`, 'system');
+    await saveState();
   });
 
   div.appendChild(card);
   return div;
 }
 
-function createGameScreen() {
-  const container = document.createElement('div');
-  
-  // Phase header
-  const ph = createPhaseHeader();
-  container.appendChild(ph);
-
-  // Main content
-  if (state.phase === 'refinement') {
-    container.appendChild(createRefinementScreen());
-  } else if (state.phase === 'planning') {
-    container.appendChild(createPlanningScreen());
-  } else if (state.phase === 'sprint') {
-    container.appendChild(createSprintScreen());
-  } else if (state.phase === 'review') {
-    container.appendChild(createReviewScreen());
-  } else if (state.phase === 'retro') {
-    container.appendChild(createRetroScreen());
-  } else if (state.phase === 'done') {
-    container.appendChild(createDoneScreen());
-  }
-
-  return container;
-}
-
-function createPhaseHeader() {
-  const d = document.createElement('div');
-  d.className = 'phase-header';
-  
-  const phaseInfo = {
-    refinement: { name: 'Backlog Refinement', desc: 'PO orders the backlog and explains stories to the team', icon: '📋' },
-    planning: { name: 'Sprint Planning', desc: 'Team selects stories and commits to a Sprint Goal', icon: '🎯' },
-    sprint: { name: `Sprint ${state.sprint} — Day ${state.day}`, desc: 'Run Daily Scrums, roll dice, and track progress', icon: '⚡' },
-    review: { name: 'Sprint Review', desc: 'Demo completed work and get PO approval', icon: '🔍' },
-    retro: { name: 'Sprint Retrospective', desc: 'Reflect on what went well and what to improve', icon: '🔄' },
-    done: { name: 'Game Complete! 🎉', desc: 'All 3 sprints completed!', icon: '🏆' },
-  };
-
-  const info = phaseInfo[state.phase] || {};
-  
-  d.innerHTML = `
-    <div>
-      <div class="phase-name">${info.icon} ${info.name}</div>
-      <div class="phase-desc">${info.desc}</div>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;">
-      ${state.phase === 'sprint' ? `
-        <div style="display:flex;gap:6px">
-          ${[1,2,3].map(d => `<div style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:${state.day > d ? 'var(--accent3)' : state.day === d ? 'var(--accent)' : 'var(--surface3)'};color:${state.day >= d ? 'white' : 'var(--text2)'}">D${d}</div>`).join('')}
-        </div>
-      ` : ''}
-    </div>
-  `;
-  return d;
-}
-
 // =====================================================
-// REFINEMENT SCREEN
+// REFINEMENT
 // =====================================================
 function createRefinementScreen() {
   const div = document.createElement('div');
   div.className = 'main';
 
-  // Left: Backlog ordered by PO
+  // Left panel: backlog
   const left = document.createElement('div');
   left.className = 'panel';
   left.innerHTML = `
-    <div class="panel-title"><div class="dot"></div>Product Backlog <span class="count-badge">${state.backlog.length}</span></div>
-    <p style="font-size:11px;color:var(--text2);margin-bottom:12px">PO: Drag to reorder by priority. Explain each story to the team.</p>
+    <div class="panel-title"><div class="dot"></div>Product Backlog <span class="count-badge">${gameState.backlog.length}</span></div>
+    <p style="font-size:11px;color:var(--text2);margin-bottom:12px">PO presents each story. Team asks questions.</p>
     <div id="backlog-list"></div>
   `;
-  
-  const backlogList = left.querySelector('#backlog-list');
-  state.backlog.forEach((s, idx) => {
-    const card = createStoryCardEl(s, { index: idx + 1, draggable: true });
-    card.setAttribute('draggable', true);
-    card.dataset.storyId = s.id;
-    backlogList.appendChild(card);
-  });
+  gameState.backlog.forEach((s, i) => left.querySelector('#backlog-list').appendChild(createStoryCardEl(s, { index: i+1 })));
 
-  // Center: Instructions + Team
+  // Center panel
   const center = document.createElement('div');
   center.className = 'panel';
   center.style.borderRight = 'none';
   center.innerHTML = `
     <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div>Refinement Guide</div>
-    
-    <div style="display:grid;gap:10px;margin-bottom:24px">
+
+    <div style="display:grid;gap:10px;margin-bottom:20px">
       <div class="event-card solution">
         <div class="card-type-label solution">🎯 PRODUCT OWNER</div>
-        <div>Review each story, explain what it means, and why it matters. The team should ask questions until everything is clear.</div>
+        Review each story, explain what it means and why it matters. Present stories in priority order.
       </div>
       <div class="event-card event">
         <div class="card-type-label event">🛡️ SCRUM MASTER</div>
-        <div>Make sure developers understand scope and complexity. Ask if stories need splitting or re-estimation.</div>
+        Ensure developers understand scope. Ask if stories need splitting or re-estimation.
       </div>
-      <div class="event-card" style="background:var(--surface2);border-color:var(--border)">
+      <div class="event-card" style="background:var(--surface2);border:1px solid var(--border)">
         <div class="card-type-label" style="color:var(--accent3)">💻 DEVELOPERS</div>
-        <div>Ask questions! Understand dependencies and complexity before planning begins.</div>
+        Ask questions! Understand complexity and dependencies.
       </div>
     </div>
 
     <div class="sep"></div>
+
     <div class="panel-title" style="margin-top:16px"><div class="dot" style="background:var(--accent3)"></div>Your Team</div>
-    <div id="team-list"></div>
+    ${gameState.team.map(m => `
+      <div class="member">
+        <div class="member-avatar" style="background:${m.role==='PO'?'rgba(124,106,247,0.2)':m.role==='SM'?'rgba(247,194,106,0.2)':'rgba(106,247,194,0.2)'}">${m.avatar}</div>
+        <div class="member-info">
+          <div class="member-name">${m.name}</div>
+          <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--text2)">${m.role}</div>
+        </div>
+      </div>
+    `).join('')}
 
     <div class="sep"></div>
-    <div style="padding:16px;background:var(--surface2);border-radius:8px;border:1px solid var(--border)">
-      <div class="input-label" style="margin-bottom:8px">Sprint Goal (set in Planning, but start thinking...)</div>
-      <textarea id="sprint-goal" placeholder="What do we want to achieve in Sprint ${state.sprint}?">${state.sprintGoal}</textarea>
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div class="input-label" style="margin-bottom:8px">🎯 Sprint Goal (start thinking...)</div>
+      <textarea id="goal-input" placeholder="What should we achieve in Sprint ${gameState.sprint}?">${gameState.sprintGoal || ''}</textarea>
     </div>
 
     <div style="margin-top:16px;display:flex;justify-content:flex-end">
-      <button class="btn btn-primary" id="goToPlanning">Continue to Sprint Planning →</button>
+      <button id="goPlanning" class="btn btn-primary">Continue to Sprint Planning →</button>
     </div>
   `;
 
-  const teamList = center.querySelector('#team-list');
-  state.team.forEach(m => {
-    teamList.appendChild(createMemberEl(m));
-  });
-
-  center.querySelector('#sprint-goal').addEventListener('input', e => { state.sprintGoal = e.target.value; });
-  center.querySelector('#goToPlanning').addEventListener('click', () => {
-    state.phase = 'planning';
-    addLog('📋 Refinement complete — moving to Sprint Planning', 'system');
-    render();
+  center.querySelector('#goal-input').addEventListener('input', e => { gameState.sprintGoal = e.target.value; });
+  center.querySelector('#goPlanning').addEventListener('click', async () => {
+    gameState.phase = 'planning';
+    addLog('📋 Moving to Sprint Planning', 'system');
+    await saveState();
   });
 
   div.appendChild(left);
@@ -1122,97 +472,88 @@ function createRefinementScreen() {
 }
 
 // =====================================================
-// PLANNING SCREEN
+// PLANNING
 // =====================================================
 function createPlanningScreen() {
   const div = document.createElement('div');
   div.className = 'main';
 
-  // Left: Backlog
   const left = document.createElement('div');
   left.className = 'panel';
   left.innerHTML = `
     <div class="panel-title"><div class="dot"></div>Product Backlog</div>
-    <p style="font-size:11px;color:var(--text2);margin-bottom:12px">Click stories to add to Sprint Backlog</p>
+    <p style="font-size:11px;color:var(--text2);margin-bottom:12px">Click + to add stories to the Sprint</p>
     <div id="backlog-list"></div>
   `;
 
-  const backlogList = left.querySelector('#backlog-list');
-  state.backlog.forEach(s => {
+  gameState.backlog.forEach(s => {
     const card = createStoryCardEl(s);
-    card.querySelector('.story-title').innerHTML += ` <button class="btn btn-sm btn-success" style="float:right">+ Add</button>`;
-    card.querySelector('.btn').addEventListener('click', () => {
-      state.backlog = state.backlog.filter(b => b.id !== s.id);
-      state.sprintBacklog.push({...s, status: 'todo', blockers: [], effortLeft: s.effort});
-      addLog(`📌 Added "${s.title}" to Sprint Backlog (${s.effort}h)`, 'system');
-      render();
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn btn-sm btn-success';
+    addBtn.style.marginTop = '8px';
+    addBtn.textContent = '+ Add to Sprint';
+    addBtn.addEventListener('click', async () => {
+      gameState.backlog = gameState.backlog.filter(b => b.id !== s.id);
+      gameState.sprintBacklog.push({ ...s, status: 'todo', blockers: [], effortLeft: s.effort });
+      addLog(`📌 "${s.title}" added to Sprint (${s.effort}h)`, 'system');
+      await saveState();
     });
-    backlogList.appendChild(card);
+    card.appendChild(addBtn);
+    left.querySelector('#backlog-list').appendChild(card);
   });
 
-  // Center
+  const devCount = gameState.team.filter(m => m.role === 'DEV').length;
+  const capacity = Math.round(devCount * 3.5 * 3);
+
   const center = document.createElement('div');
   center.className = 'panel';
-  center.style.flex = '1';
+  center.style.borderRight = 'none';
   center.innerHTML = `
-    <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div>Sprint Backlog <span class="count-badge">${state.sprintBacklog.length}</span></div>
-    
-    <div id="sprint-backlog-list"></div>
+    <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div>Sprint Backlog <span class="count-badge">${gameState.sprintBacklog.length}</span></div>
+    <div id="sprint-list"></div>
 
     <div class="sep"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
-      <div class="metric">
-        <div>
-          <div class="metric-label">Stories in Sprint</div>
-          <div class="metric-value">${state.sprintBacklog.length}</div>
-        </div>
-      </div>
-      <div class="metric">
-        <div>
-          <div class="metric-label">Total Effort (hrs)</div>
-          <div class="metric-value">${state.sprintBacklog.reduce((a,s)=>a+s.effortLeft,0)}</div>
-        </div>
-      </div>
+      <div class="metric"><div><div class="metric-label">Stories</div><div class="metric-value">${gameState.sprintBacklog.length}</div></div></div>
+      <div class="metric"><div><div class="metric-label">Total Hours</div><div class="metric-value">${gameState.sprintBacklog.reduce((a,s)=>a+s.effortLeft,0)}</div></div></div>
+    </div>
+
+    <div style="background:rgba(124,106,247,0.08);border:1px solid rgba(124,106,247,0.2);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--text2)">
+      📊 Team capacity: ${devCount} devs × avg 3.5pts × 3 days = <strong style="color:var(--accent2)">~${capacity}h</strong>
     </div>
 
     <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:16px">
       <div class="input-label" style="margin-bottom:8px">🎯 Sprint Goal</div>
-      <textarea id="sprint-goal-final" placeholder="What is the Sprint Goal?">${state.sprintGoal}</textarea>
-    </div>
-
-    <div style="background:rgba(124,106,247,0.08);border:1px solid rgba(124,106,247,0.2);border-radius:8px;padding:14px;margin-bottom:16px">
-      <div class="input-label" style="margin-bottom:4px">📊 Team Capacity Estimate</div>
-      <p style="font-size:12px;color:var(--text2)">With ${state.team.filter(m=>m.role==='DEV').length} developers, each rolling 1 die per day (avg 3.5pts), over 3 days = ~<strong style="color:var(--accent2)">${Math.round(state.team.filter(m=>m.role==='DEV').length * 3.5 * 3)} hrs</strong> capacity.</p>
+      <textarea id="goal-final" placeholder="What is the Sprint Goal?">${gameState.sprintGoal || ''}</textarea>
     </div>
 
     <div style="display:flex;justify-content:flex-end">
-      <button class="btn btn-primary" id="startSprint" ${state.sprintBacklog.length === 0 ? 'disabled' : ''}>Start Sprint ${state.sprint} →</button>
+      <button id="startSprint" class="btn btn-primary" ${gameState.sprintBacklog.length === 0 ? 'disabled' : ''}>⚡ Start Sprint ${gameState.sprint} →</button>
     </div>
   `;
 
-  const sbList = center.querySelector('#sprint-backlog-list');
-  state.sprintBacklog.forEach(s => {
+  gameState.sprintBacklog.forEach(s => {
     const card = createStoryCardEl(s);
-    card.querySelector('.story-title').innerHTML += ` <button class="btn btn-sm btn-danger" style="float:right">× Remove</button>`;
-    card.querySelector('.btn').addEventListener('click', () => {
-      state.sprintBacklog = state.sprintBacklog.filter(b => b.id !== s.id);
-      state.backlog.unshift({...s});
-      render();
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'btn btn-sm btn-danger';
+    removeBtn.style.marginTop = '8px';
+    removeBtn.textContent = '× Remove';
+    removeBtn.addEventListener('click', async () => {
+      gameState.sprintBacklog = gameState.sprintBacklog.filter(b => b.id !== s.id);
+      gameState.backlog.unshift({ ...s });
+      await saveState();
     });
-    sbList.appendChild(card);
+    card.appendChild(removeBtn);
+    center.querySelector('#sprint-list').appendChild(card);
   });
 
-  center.querySelector('#sprint-goal-final').addEventListener('input', e => { state.sprintGoal = e.target.value; });
-  center.querySelector('#startSprint').addEventListener('click', () => {
-    // Move sprint backlog to in-progress tracking
-    state.inProgress = [];
-    state.done = [];
-    state.day = 1;
-    state.dailyDone = [false, false, false];
-    state.team.forEach(m => { m.diceRoll = null; m.totalVelocity = 0; m.blockers = []; m.extraRoll = false; });
-    state.phase = 'sprint';
-    addLog(`⚡ Sprint ${state.sprint} STARTED! Goal: "${state.sprintGoal}"`, 'system');
-    render();
+  center.querySelector('#goal-final').addEventListener('input', e => { gameState.sprintGoal = e.target.value; });
+  center.querySelector('#startSprint') && center.querySelector('#startSprint').addEventListener('click', async () => {
+    gameState.day = 1;
+    gameState.phase = 'sprint';
+    gameState.team.forEach(m => { m.diceRoll = null; m.totalVelocity = 0; });
+    addLog(`⚡ Sprint ${gameState.sprint} STARTED! Goal: "${gameState.sprintGoal}"`, 'system');
+    await saveState();
   });
 
   div.appendChild(left);
@@ -1221,147 +562,172 @@ function createPlanningScreen() {
 }
 
 // =====================================================
-// SPRINT SCREEN
+// SPRINT
 // =====================================================
 function createSprintScreen() {
   const div = document.createElement('div');
   div.className = 'main';
 
-  // Left: Team + Daily
+  // LEFT: Team dice + hand
   const left = document.createElement('div');
   left.className = 'panel';
-  left.innerHTML = `
-    <div class="panel-title"><div class="dot"></div>Team — Day ${state.day}</div>
-    
-    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--text2)">
-      <strong style="color:var(--text)">🌅 Daily Scrum #${state.day}</strong><br>
-      Each developer rolls their die to determine today's productivity. Use points to reduce story effort.
-    </div>
 
-    <div id="team-members"></div>
+  const doneStories = gameState.sprintBacklog.filter(s => s.status === 'done');
+  const allDevRolled = gameState.team.filter(m => m.role === 'DEV').every(m => m.diceRoll !== null);
+
+  left.innerHTML = `
+    <div class="panel-title"><div class="dot"></div>Team — Day ${gameState.day}</div>
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--text2)">
+      <strong style="color:var(--text)">🌅 Daily Scrum #${gameState.day}</strong><br>
+      Sync with your team. Roll dice. Apply effort to stories.
+    </div>
+    <div id="team-dice"></div>
 
     <div class="sep"></div>
-    <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div>Hand <span class="count-badge">${state.hand.length}</span></div>
-    <p style="font-size:11px;color:var(--text2);margin-bottom:8px">Cards available to play on stories</p>
+    <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div>Hand <span class="count-badge">${(gameState.hand||[]).length}</span></div>
+    <p style="font-size:11px;color:var(--text2);margin-bottom:8px">Cards to apply to stories</p>
     <div id="hand-cards"></div>
+    <button id="drawBtn" class="btn btn-secondary btn-sm" style="margin-top:8px">🃏 Draw a Card</button>
 
-    <div style="margin-top:8px">
-      <button class="btn btn-secondary btn-sm" id="drawCardBtn">🃏 Draw Card</button>
+    <div class="sep"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${gameState.day < 3 ? `<button id="nextDay" class="btn btn-secondary">Next Day →</button>` : ''}
+      ${gameState.day === 3 ? `<button id="endSprint" class="btn btn-primary">End Sprint →</button>` : ''}
     </div>
   `;
 
-  const teamDiv = left.querySelector('#team-members');
-  state.team.forEach(m => {
-    const el = createMemberDiceEl(m);
-    teamDiv.appendChild(el);
+  // Team member dice
+  const teamDiceDiv = left.querySelector('#team-dice');
+  gameState.team.forEach(m => {
+    const el = document.createElement('div');
+    el.className = 'member';
+    el.innerHTML = `
+      <div class="member-avatar" style="background:${m.role==='PO'?'rgba(124,106,247,0.2)':m.role==='SM'?'rgba(247,194,106,0.2)':'rgba(106,247,194,0.2)'}">${m.avatar}</div>
+      <div class="member-info">
+        <div class="member-name">${m.name}</div>
+        <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--text2)">${m.role}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center">
+        ${m.diceRoll !== null ? `<span style="font-size:22px" title="${m.diceRoll} points">${getDiceEmoji(m.diceRoll)}</span>` : ''}
+        ${m.role === 'DEV' ? `<button class="dice-btn" data-member="${m.id}">${m.diceRoll !== null ? '🎲' : '🎲 Roll'}</button>` : ''}
+      </div>
+    `;
+    teamDiceDiv.appendChild(el);
+  });
+
+  teamDiceDiv.querySelectorAll('[data-member]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      btn.classList.add('rolling');
+      setTimeout(async () => {
+        const memberId = parseInt(btn.dataset.member);
+        const roll = rollDie();
+        gameState.team[memberId].diceRoll = roll;
+        gameState.team[memberId].totalVelocity = (gameState.team[memberId].totalVelocity || 0) + roll;
+        addLog(`🎲 ${gameState.team[memberId].name} rolled a ${roll}`, 'dice');
+        btn.classList.remove('rolling');
+        await saveState();
+      }, 300);
+    });
   });
 
   // Hand cards
   const handDiv = left.querySelector('#hand-cards');
-  state.hand.forEach((card, idx) => {
+  (gameState.hand || []).forEach((card, idx) => {
     const el = document.createElement('div');
     el.className = `event-card ${card.type}`;
     el.innerHTML = `
       <div class="card-type-label ${card.type}">${card.type.toUpperCase()}</div>
-      <div style="font-size:11px">${card.text}</div>
-      ${card.type === 'solution' || card.type === 'event' ? `<button class="btn btn-sm btn-success" style="margin-top:8px" data-idx="${idx}">▶ Apply</button>` : ''}
-      ${card.type === 'problem' ? `<button class="btn btn-sm btn-danger" style="margin-top:8px" data-idx="${idx}">⚠ Apply to Story</button>` : ''}
+      <div style="font-size:11px;line-height:1.5">${card.text}</div>
     `;
-    const btn = el.querySelector('button');
-    if (btn) {
-      btn.addEventListener('click', () => applyHandCard(idx));
+    if (card.type !== 'problem') {
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-sm btn-success';
+      btn.style.marginTop = '8px';
+      btn.textContent = '▶ Apply & Discard';
+      btn.addEventListener('click', async () => {
+        gameState.hand.splice(idx, 1);
+        addLog(`✨ Applied ${card.type}: ${card.text.substring(0,60)}...`, card.type);
+        showNotif(card);
+        await saveState();
+      });
+      el.appendChild(btn);
     }
     handDiv.appendChild(el);
   });
 
-  left.querySelector('#drawCardBtn').addEventListener('click', () => {
-    if (state.deck.length === 0) state.deck = shuffle(ALL_CARDS);
-    const card = state.deck.splice(0, 1)[0];
-    state.hand.push(card);
-    showNotification(card);
-    addLog(`🃏 Drew ${card.type.toUpperCase()}: ${card.text.substring(0,60)}...`, card.type);
-    render();
+  left.querySelector('#drawBtn').addEventListener('click', async () => {
+    if (!gameState.deck || gameState.deck.length === 0) gameState.deck = shuffle(ALL_CARDS);
+    const card = gameState.deck.splice(0, 1)[0];
+    if (!gameState.hand) gameState.hand = [];
+    gameState.hand.push(card);
+    addLog(`🃏 Drew ${card.type.toUpperCase()}: ${card.text.substring(0, 60)}...`, card.type);
+    showNotif(card);
+    await saveState();
   });
 
-  // Center: Sprint Board
+  left.querySelector('#nextDay') && left.querySelector('#nextDay').addEventListener('click', async () => {
+    gameState.day++;
+    gameState.team.forEach(m => { m.diceRoll = null; });
+    addLog(`☀️ Day ${gameState.day} begins!`, 'system');
+    await saveState();
+  });
+
+  left.querySelector('#endSprint') && left.querySelector('#endSprint').addEventListener('click', async () => {
+    gameState.phase = 'review';
+    addLog(`🏁 Sprint ${gameState.sprint} complete!`, 'system');
+    await saveState();
+  });
+
+  // CENTER: Board
   const center = document.createElement('div');
   center.className = 'panel';
+  center.style.padding = '16px';
   center.style.borderRight = 'none';
-  center.style.padding = '0';
 
-  const tabs = document.createElement('div');
-  tabs.style.padding = '16px 16px 0';
-  tabs.innerHTML = `
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <div class="panel-title" style="margin:0"><div class="dot" style="background:var(--accent2)"></div>Sprint Board</div>
-      <div style="display:flex;gap:8px">
-        ${state.day < 3 ? `<button class="btn btn-secondary btn-sm" id="nextDay">Next Day →</button>` : ''}
-        ${state.day === 3 ? `<button class="btn btn-primary" id="endSprint">End Sprint & Review →</button>` : ''}
-      </div>
-    </div>
-    <div style="font-size:12px;color:var(--text2);margin-bottom:12px">🎯 Goal: <em>${state.sprintGoal || 'Not set'}</em></div>
-  `;
-  center.appendChild(tabs);
+  const goal = document.createElement('div');
+  goal.style.cssText = 'font-size:12px;color:var(--text2);margin-bottom:12px;padding:10px 14px;background:var(--surface2);border-radius:6px;border:1px solid var(--border)';
+  goal.innerHTML = `🎯 <strong style="color:var(--text)">Sprint Goal:</strong> ${gameState.sprintGoal || 'Not set'}`;
+  center.appendChild(goal);
 
-  if (center.querySelector('#nextDay')) {
-    center.querySelector('#nextDay').addEventListener('click', () => {
-      state.day++;
-      state.team.forEach(m => { m.diceRoll = null; m.extraRoll = false; });
-      addLog(`☀️ Day ${state.day} begins!`, 'system');
-      render();
-    });
-  }
-  if (center.querySelector('#endSprint')) {
-    center.querySelector('#endSprint').addEventListener('click', () => {
-      state.phase = 'review';
-      addLog(`🏁 Sprint ${state.sprint} ended!`, 'system');
-      render();
-    });
-  }
-
-  // Board columns
   const board = document.createElement('div');
   board.className = 'sprint-board';
 
-  const todoStories = state.sprintBacklog.filter(s => s.status === 'todo');
-  const inProgStories = state.sprintBacklog.filter(s => s.status === 'inprogress');
-  const doneStories = state.sprintBacklog.filter(s => s.status === 'done');
+  const todoStories = gameState.sprintBacklog.filter(s => s.status === 'todo');
+  const inProgStories = gameState.sprintBacklog.filter(s => s.status === 'inprogress');
+  const doneList = gameState.sprintBacklog.filter(s => s.status === 'done');
+  const totalDevDice = gameState.team.filter(m => m.role === 'DEV').reduce((a, m) => a + (m.diceRoll || 0), 0);
 
-  ['Todo', 'In Progress', 'Done'].forEach((colName, colIdx) => {
-    const col = document.createElement('div');
-    col.className = 'board-col';
-    col.innerHTML = `<div class="board-col-title">${colName} <span class="count-badge">${[todoStories, inProgStories, doneStories][colIdx].length}</span></div>`;
-    
-    const stories = [todoStories, inProgStories, doneStories][colIdx];
-    stories.forEach(s => {
-      const card = createSprintStoryCard(s);
-      col.appendChild(card);
-    });
-
-    board.appendChild(col);
+  [
+    { label: 'Sprint Backlog', stories: todoStories },
+    { label: 'In Progress', stories: inProgStories },
+    { label: 'Done', stories: doneList },
+  ].forEach(col => {
+    const colEl = document.createElement('div');
+    colEl.className = 'board-col';
+    colEl.innerHTML = `<div class="board-col-title">${col.label} <span class="count-badge">${col.stories.length}</span></div>`;
+    col.stories.forEach(s => colEl.appendChild(createSprintStoryCard(s, totalDevDice)));
+    board.appendChild(colEl);
   });
 
   center.appendChild(board);
 
-  // Log
+  // RIGHT: Log + metrics
   const right = document.createElement('div');
   right.className = 'panel';
   right.innerHTML = `
-    <div class="panel-title"><div class="dot" style="background:var(--accent3)"></div>Sprint Log</div>
-    <div id="log-list"></div>
-    
+    <div class="panel-title"><div class="dot" style="background:var(--accent3)"></div>Log</div>
+    <div id="log-list" style="margin-bottom:16px"></div>
     <div class="sep"></div>
-    <div class="panel-title"><div class="dot"></div>Sprint Metrics</div>
-    <div class="metric"><div><div class="metric-label">Stories Done</div><div class="metric-value">${doneStories.length}</div></div></div>
-    <div class="metric"><div><div class="metric-label">Total Effort Left</div><div class="metric-value">${[...todoStories,...inProgStories].reduce((a,s)=>a+s.effortLeft,0)}h</div></div></div>
-    <div class="metric"><div><div class="metric-label">Cards in Hand</div><div class="metric-value">${state.hand.length}</div></div></div>
-    <div class="metric"><div><div class="metric-label">Cards in Deck</div><div class="metric-value">${state.deck.length}</div></div></div>
+    <div class="panel-title"><div class="dot"></div>Metrics</div>
+    <div class="metric"><div><div class="metric-label">Done</div><div class="metric-value" style="color:var(--accent3)">${doneList.length}</div></div></div>
+    <div class="metric"><div><div class="metric-label">Effort Left</div><div class="metric-value">${[...todoStories,...inProgStories].reduce((a,s)=>a+s.effortLeft,0)}h</div></div></div>
+    <div class="metric"><div><div class="metric-label">Team Dice Today</div><div class="metric-value" style="color:var(--accent2)">${totalDevDice}pts</div></div></div>
   `;
 
   const logList = right.querySelector('#log-list');
-  [...state.log].reverse().slice(0,20).forEach(l => {
+  [...(gameState.log || [])].reverse().slice(0, 25).forEach(l => {
     const el = document.createElement('div');
-    el.className = `log-entry ${l.type}`;
+    el.className = `log-entry ${l.type || ''}`;
     el.textContent = l.text;
     logList.appendChild(el);
   });
@@ -1372,14 +738,14 @@ function createSprintScreen() {
   return div;
 }
 
-function createSprintStoryCard(s) {
-  const pct = Math.round(((s.effort - s.effortLeft) / s.effort) * 100);
+function createSprintStoryCard(s, totalDevDice) {
+  const pct = s.originalEffort ? Math.round(((s.originalEffort - s.effortLeft) / s.originalEffort) * 100) : 0;
   const card = document.createElement('div');
   card.className = `story-card ${s.status === 'done' ? 'done' : ''} ${s.blockers && s.blockers.length > 0 ? 'blocked' : ''}`;
-  
+
   let blockerHtml = '';
   if (s.blockers && s.blockers.length > 0) {
-    blockerHtml = `<div style="font-size:10px;color:var(--danger);margin:4px 0;border-left:2px solid var(--danger);padding-left:6px">⛔ ${s.blockers[0].text.substring(0,80)}...</div>`;
+    blockerHtml = `<div style="font-size:10px;color:var(--danger);margin:4px 0;border-left:2px solid var(--danger);padding-left:6px;line-height:1.4">⛔ ${s.blockers[0].text.substring(0, 80)}...</div>`;
   }
 
   card.innerHTML = `
@@ -1387,50 +753,42 @@ function createSprintStoryCard(s) {
     <div class="story-title">${s.title}${s.blockers && s.blockers.length > 0 ? '<span class="blocker-badge">BLOCKED</span>' : ''}</div>
     ${blockerHtml}
     <div class="story-effort">
-      <div class="effort-bar">
-        <div class="effort-fill ${pct > 70 ? 'low' : pct > 30 ? 'medium' : 'high'}" style="width:${pct}%"></div>
-      </div>
-      <div class="effort-num">${s.effortLeft}h left</div>
+      <div class="effort-bar"><div class="effort-fill" style="width:${pct}%"></div></div>
+      <div class="effort-num">${s.effortLeft}h</div>
     </div>
-    <div class="card-actions"></div>
+    <div class="card-actions" id="actions-${s.id}"></div>
   `;
 
-  const actions = card.querySelector('.card-actions');
-  
+  const actions = card.querySelector(`#actions-${s.id}`);
+
   if (s.status === 'todo') {
     const btn = document.createElement('button');
     btn.className = 'btn btn-sm btn-secondary';
     btn.textContent = '▶ Start';
-    btn.addEventListener('click', () => {
-      s.status = 'inprogress';
+    btn.addEventListener('click', async () => {
+      const idx = gameState.sprintBacklog.findIndex(x => x.id === s.id);
+      gameState.sprintBacklog[idx].status = 'inprogress';
       addLog(`🔧 Started: "${s.title}"`, 'dice');
-      render();
+      await saveState();
     });
     actions.appendChild(btn);
   }
 
   if (s.status === 'inprogress') {
-    // Apply effort
-    const applyDiv = document.createElement('div');
-    applyDiv.style.display = 'flex';
-    applyDiv.style.gap = '4px';
-    applyDiv.style.width = '100%';
-    
-    const diceTotal = state.team.filter(m=>m.role==='DEV').reduce((a,m)=>a+(m.diceRoll||0),0);
-    
-    if (diceTotal > 0) {
+    if (totalDevDice > 0) {
       const applyBtn = document.createElement('button');
       applyBtn.className = 'btn btn-sm btn-success';
-      applyBtn.textContent = `−${diceTotal}h effort`;
-      applyBtn.addEventListener('click', () => {
-        const deduct = Math.min(diceTotal, s.effortLeft);
-        s.effortLeft = Math.max(0, s.effortLeft - deduct);
-        addLog(`⚡ Applied ${deduct}h of work to "${s.title}" (${s.effortLeft}h left)`, 'dice');
-        if (s.effortLeft === 0 && (!s.blockers || s.blockers.length === 0)) {
-          s.status = 'done';
+      applyBtn.textContent = `−${totalDevDice}h effort`;
+      applyBtn.addEventListener('click', async () => {
+        const idx = gameState.sprintBacklog.findIndex(x => x.id === s.id);
+        const deduct = Math.min(totalDevDice, gameState.sprintBacklog[idx].effortLeft);
+        gameState.sprintBacklog[idx].effortLeft = Math.max(0, gameState.sprintBacklog[idx].effortLeft - deduct);
+        addLog(`⚡ ${deduct}h applied to "${s.title}" (${gameState.sprintBacklog[idx].effortLeft}h left)`, 'dice');
+        if (gameState.sprintBacklog[idx].effortLeft === 0 && (!gameState.sprintBacklog[idx].blockers || gameState.sprintBacklog[idx].blockers.length === 0)) {
+          gameState.sprintBacklog[idx].status = 'done';
           addLog(`✅ "${s.title}" is DONE!`, 'system');
         }
-        render();
+        await saveState();
       });
       actions.appendChild(applyBtn);
     }
@@ -1439,193 +797,150 @@ function createSprintStoryCard(s) {
       const doneBtn = document.createElement('button');
       doneBtn.className = 'btn btn-sm btn-success';
       doneBtn.textContent = '✓ Done';
-      doneBtn.addEventListener('click', () => {
-        s.status = 'done';
-        s.effortLeft = 0;
+      doneBtn.addEventListener('click', async () => {
+        const idx = gameState.sprintBacklog.findIndex(x => x.id === s.id);
+        gameState.sprintBacklog[idx].status = 'done';
+        gameState.sprintBacklog[idx].effortLeft = 0;
         addLog(`✅ "${s.title}" completed!`, 'system');
-        render();
+        await saveState();
       });
       actions.appendChild(doneBtn);
     }
 
-    // Remove blocker
-    if (s.blockers && s.blockers.length > 0) {
-      const unblockBtn = document.createElement('button');
-      unblockBtn.className = 'btn btn-sm';
-      unblockBtn.style.background = 'rgba(106,247,194,0.1)';
-      unblockBtn.style.color = 'var(--accent3)';
-      unblockBtn.style.border = '1px solid var(--accent3)';
-      unblockBtn.textContent = '🔓 Resolve Blocker';
-      unblockBtn.addEventListener('click', () => {
-        s.blockers.shift();
-        addLog(`🔓 Blocker resolved on "${s.title}"`, 'solution');
-        render();
-      });
-      actions.appendChild(unblockBtn);
-    }
-
-    // Add blocker from hand
-    const problemsInHand = state.hand.filter(c => c.type === 'problem');
+    // Add problem blocker from hand
+    const problemsInHand = (gameState.hand || []).filter(c => c.type === 'problem');
     if (problemsInHand.length > 0 && (!s.blockers || s.blockers.length === 0)) {
       const blockBtn = document.createElement('button');
       blockBtn.className = 'btn btn-sm btn-danger';
-      blockBtn.textContent = '⚠ Add Blocker';
-      blockBtn.addEventListener('click', () => {
+      blockBtn.textContent = '⚠ Apply Problem';
+      blockBtn.addEventListener('click', async () => {
         const p = problemsInHand[0];
-        s.blockers = s.blockers || [];
-        s.blockers.push(p);
-        state.hand = state.hand.filter(c => c.id !== p.id);
-        addLog(`⛔ Blocker added to "${s.title}": ${p.text.substring(0,60)}`, 'problem');
-        render();
+        const idx = gameState.sprintBacklog.findIndex(x => x.id === s.id);
+        if (!gameState.sprintBacklog[idx].blockers) gameState.sprintBacklog[idx].blockers = [];
+        gameState.sprintBacklog[idx].blockers.push(p);
+        gameState.hand = gameState.hand.filter(c => c.id !== p.id);
+        addLog(`⛔ Problem applied to "${s.title}": ${p.text.substring(0, 60)}...`, 'problem');
+        await saveState();
       });
       actions.appendChild(blockBtn);
+    }
+
+    if (s.blockers && s.blockers.length > 0) {
+      const unblockBtn = document.createElement('button');
+      unblockBtn.className = 'btn btn-sm';
+      unblockBtn.style.cssText = 'background:rgba(106,247,194,0.1);color:var(--accent3);border:1px solid var(--accent3)';
+      unblockBtn.textContent = '🔓 Resolve';
+      unblockBtn.addEventListener('click', async () => {
+        const idx = gameState.sprintBacklog.findIndex(x => x.id === s.id);
+        gameState.sprintBacklog[idx].blockers.shift();
+        addLog(`🔓 Blocker resolved on "${s.title}"`, 'solution');
+        await saveState();
+      });
+      actions.appendChild(unblockBtn);
     }
   }
 
   return card;
 }
 
-function createMemberDiceEl(m) {
-  const d = document.createElement('div');
-  d.className = 'member';
-  
-  const devs = state.team.filter(t => t.role === 'DEV');
-  const totalVelocity = devs.reduce((a, t) => a + (t.diceRoll || 0), 0);
-  
-  d.innerHTML = `
-    <div class="member-avatar" style="background:${m.role==='PO'?'rgba(124,106,247,0.2)':m.role==='SM'?'rgba(247,194,106,0.2)':'rgba(106,247,194,0.2)'}">${m.avatar}</div>
-    <div class="member-info">
-      <div class="member-name">${m.name}</div>
-      <div class="member-role">${m.role}</div>
-    </div>
-    <div style="display:flex;gap:6px;align-items:center">
-      ${m.diceRoll !== null ? `<div class="member-dice">${getDiceEmoji(m.diceRoll)}</div>` : ''}
-      ${m.role === 'DEV' ? `<button class="btn btn-sm dice-btn" id="roll-${m.id}">${m.diceRoll !== null ? '🎲 Re-roll' : '🎲 Roll'}</button>` : ''}
-    </div>
-  `;
-
-  if (m.role === 'DEV') {
-    const btn = d.querySelector(`#roll-${m.id}`);
-    btn.addEventListener('click', () => {
-      btn.classList.add('rolling');
-      setTimeout(() => {
-        const roll = rollDie();
-        m.diceRoll = roll;
-        m.totalVelocity += roll;
-        addLog(`🎲 ${m.name} rolled a ${roll}`, 'dice');
-        btn.classList.remove('rolling');
-        render();
-      }, 300);
-    });
-  }
-  return d;
-}
-
-function getDiceEmoji(n) {
-  return ['⚀','⚁','⚂','⚃','⚄','⚅'][n-1] || n;
-}
-
 // =====================================================
-// REVIEW SCREEN
+// REVIEW
 // =====================================================
 function createReviewScreen() {
-  const doneStories = state.sprintBacklog.filter(s => s.status === 'done');
-  const undoneStories = state.sprintBacklog.filter(s => s.status !== 'done');
-  
+  const doneStories = gameState.sprintBacklog.filter(s => s.status === 'done');
+  const undoneStories = gameState.sprintBacklog.filter(s => s.status !== 'done');
+
   const div = document.createElement('div');
   div.className = 'main';
 
   const center = document.createElement('div');
   center.className = 'panel';
-  center.style.gridColumn = '1 / 3';
+  center.style.gridColumn = '1/3';
   center.innerHTML = `
-    <div class="panel-title" style="margin-bottom:20px"><div class="dot" style="background:var(--accent3)"></div>Sprint ${state.sprint} Review</div>
-    
-    <div class="grid-2" style="margin-bottom:24px">
+    <div class="panel-title" style="margin-bottom:20px"><div class="dot" style="background:var(--accent3)"></div>Sprint ${gameState.sprint} Review</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px">
       <div class="metric"><div><div class="metric-label">Stories Completed ✅</div><div class="metric-value" style="color:var(--accent3)">${doneStories.length}</div></div></div>
       <div class="metric"><div><div class="metric-label">Stories Incomplete</div><div class="metric-value" style="color:var(--danger)">${undoneStories.length}</div></div></div>
     </div>
-
-    <div class="panel-title"><div class="dot" style="background:var(--accent3)"></div>Completed Stories — Demo to Stakeholders</div>
-    <div id="done-stories"></div>
-
+    <div class="panel-title"><div class="dot" style="background:var(--accent3)"></div>Completed — Demo to Stakeholders</div>
+    <div id="done-list"></div>
     ${undoneStories.length > 0 ? `
-      <div class="panel-title" style="margin-top:20px"><div class="dot" style="background:var(--danger)"></div>Incomplete Stories</div>
-      <p style="font-size:12px;color:var(--text2);margin-bottom:10px">PO Decision: Return to backlog or discard?</p>
-      <div id="undone-stories"></div>
+      <div class="panel-title" style="margin-top:20px"><div class="dot" style="background:var(--danger)"></div>Incomplete Stories — PO Decision</div>
+      <div id="undone-list"></div>
     ` : ''}
-
     <div class="sep"></div>
     <div style="display:flex;justify-content:flex-end">
-      <button class="btn btn-primary" id="goRetro">Go to Retrospective →</button>
+      <button id="goRetro" class="btn btn-primary">Go to Retrospective →</button>
     </div>
   `;
 
-  const doneDiv = center.querySelector('#done-stories');
   doneStories.forEach(s => {
     const card = createStoryCardEl(s);
     card.style.borderColor = 'var(--accent3)';
-    card.style.background = 'rgba(106,247,194,0.05)';
-    doneDiv.appendChild(card);
+    center.querySelector('#done-list').appendChild(card);
   });
 
-  const undoneDiv = center.querySelector('#undone-stories');
+  const undoneDiv = center.querySelector('#undone-list');
   if (undoneDiv) {
     undoneStories.forEach(s => {
       const card = createStoryCardEl(s);
-      card.innerHTML += `
-        <div class="card-actions">
-          <button class="btn btn-sm btn-secondary return-btn">↩ Return to Backlog</button>
-          <button class="btn btn-sm btn-danger discard-btn">🗑 Discard</button>
-        </div>
-      `;
-      card.querySelector('.return-btn').addEventListener('click', () => {
-        state.backlog.push({...s, effort: s.originalEffort || s.effort, effortLeft: s.originalEffort || s.effort, status: 'todo', blockers: []});
-        state.sprintBacklog = state.sprintBacklog.filter(b => b.id !== s.id);
+      const actions = document.createElement('div');
+      actions.style.display = 'flex';
+      actions.style.gap = '6px';
+      actions.style.marginTop = '8px';
+
+      const returnBtn = document.createElement('button');
+      returnBtn.className = 'btn btn-sm btn-secondary';
+      returnBtn.textContent = '↩ Return to Backlog';
+      returnBtn.addEventListener('click', async () => {
+        gameState.backlog.push({ ...s, effort: s.originalEffort || s.effort, effortLeft: s.originalEffort || s.effort, status: 'todo', blockers: [] });
+        gameState.sprintBacklog = gameState.sprintBacklog.filter(b => b.id !== s.id);
         addLog(`↩ "${s.title}" returned to backlog`, 'system');
-        render();
+        await saveState();
       });
-      card.querySelector('.discard-btn').addEventListener('click', () => {
-        state.sprintBacklog = state.sprintBacklog.filter(b => b.id !== s.id);
+
+      const discardBtn = document.createElement('button');
+      discardBtn.className = 'btn btn-sm btn-danger';
+      discardBtn.textContent = '🗑 Discard';
+      discardBtn.addEventListener('click', async () => {
+        gameState.sprintBacklog = gameState.sprintBacklog.filter(b => b.id !== s.id);
         addLog(`🗑 "${s.title}" discarded`, 'system');
-        render();
+        await saveState();
       });
+
+      actions.appendChild(returnBtn);
+      actions.appendChild(discardBtn);
+      card.appendChild(actions);
       undoneDiv.appendChild(card);
     });
   }
 
-  // Save sprint history
-  center.querySelector('#goRetro').addEventListener('click', () => {
-    state.sprintHistory.push({
-      sprint: state.sprint,
-      forecast: state.sprintBacklog.length,
-      review: doneStories.length,
-      totalHours: state.sprintBacklog.reduce((a,s)=>a+s.effort,0),
-    });
-    state.phase = 'retro';
-    render();
+  center.querySelector('#goRetro').addEventListener('click', async () => {
+    if (!gameState.sprintHistory) gameState.sprintHistory = [];
+    gameState.sprintHistory.push({ sprint: gameState.sprint, forecast: gameState.sprintBacklog.length, review: doneStories.length });
+    gameState.phase = 'retro';
+    await saveState();
   });
 
   const right = document.createElement('div');
   right.className = 'panel';
   right.innerHTML = `
-    <div class="panel-title"><div class="dot"></div>Sprint Velocity</div>
-    <div style="margin-bottom:20px">
-      ${state.team.filter(m=>m.role==='DEV').map(m => `
-        <div class="velocity-row">
-          <span class="velocity-name">${m.avatar} ${m.name.split(' ')[0]}</span>
-          <div class="velocity-bar-wrap"><div class="velocity-bar-fill" style="width:${Math.min(100, (m.totalVelocity / 18) * 100)}%"></div></div>
-          <span class="velocity-num">${m.totalVelocity}pts</span>
-        </div>
-      `).join('')}
-    </div>
+    <div class="panel-title"><div class="dot"></div>Team Velocity</div>
+    ${gameState.team.filter(m => m.role === 'DEV').map(m => `
+      <div class="velocity-row">
+        <span class="velocity-name">${m.avatar} ${m.name.split(' ')[0]}</span>
+        <div class="velocity-bar-wrap"><div class="velocity-bar-fill" style="width:${Math.min(100,(m.totalVelocity||0)/18*100)}%"></div></div>
+        <span class="velocity-num">${m.totalVelocity||0}pts</span>
+      </div>
+    `).join('')}
+    <div class="sep"></div>
     <div class="panel-title"><div class="dot" style="background:var(--accent2)"></div>Sprint History</div>
-    ${state.sprintHistory.map(h => `
-      <div class="metric" style="display:block;margin-bottom:8px">
+    ${(gameState.sprintHistory||[]).map(h => `
+      <div class="metric" style="display:block">
         <div class="metric-label">Sprint ${h.sprint}</div>
         <div style="display:flex;gap:12px;margin-top:4px">
-          <span style="font-family:'Space Mono',monospace;font-size:13px">Forecast: ${h.forecast}</span>
-          <span style="font-family:'Space Mono',monospace;font-size:13px;color:var(--accent3)">Done: ${h.review}</span>
+          <span style="font-family:'Space Mono',monospace;font-size:12px">Forecast: ${h.forecast}</span>
+          <span style="font-family:'Space Mono',monospace;font-size:12px;color:var(--accent3)">Done: ${h.review}</span>
         </div>
       </div>
     `).join('')}
@@ -1637,94 +952,82 @@ function createReviewScreen() {
 }
 
 // =====================================================
-// RETRO SCREEN
+// RETROSPECTIVE
 // =====================================================
 function createRetroScreen() {
   const div = document.createElement('div');
   div.style.padding = '24px';
+  const notes = gameState.retroNotes || { well: [], bad: [], improve: [] };
 
   div.innerHTML = `
     <div style="margin-bottom:24px">
-      <h2 style="font-size:20px;font-weight:800;margin-bottom:4px">Sprint ${state.sprint} Retrospective</h2>
-      <p style="color:var(--text2);font-size:13px">Reflect as a team. What happened? What can we improve?</p>
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:4px">Sprint ${gameState.sprint} Retrospective</h2>
+      <p style="color:var(--text2);font-size:13px">All team members can add observations in real-time.</p>
     </div>
     <div class="retro-grid">
-      <div class="retro-col">
-        <div class="retro-col-title" style="color:var(--accent3)">😊 What went well</div>
-        <div id="well-items"></div>
-        <div style="display:flex;gap:6px;margin-top:8px">
-          <input type="text" id="well-input" placeholder="Add observation..." style="flex:1">
-          <button class="btn btn-success btn-sm" id="well-add">+</button>
+      ${[
+        { key: 'well', label: '😊 What went well', color: 'var(--accent3)' },
+        { key: 'bad', label: '😟 What didn\'t go well', color: 'var(--danger)' },
+        { key: 'improve', label: '💡 What can we improve', color: 'var(--accent2)' },
+      ].map(col => `
+        <div class="retro-col">
+          <div class="retro-col-title" style="color:${col.color}">${col.label}</div>
+          <div id="retro-${col.key}">
+            ${(notes[col.key] || []).map(n => `<div class="retro-item">${n}</div>`).join('')}
+          </div>
+          <div style="display:flex;gap:6px;margin-top:8px">
+            <input type="text" id="input-${col.key}" placeholder="Add note..." style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-family:'Syne',sans-serif;font-size:12px;outline:none">
+            <button class="btn btn-sm" data-key="${col.key}" style="background:${col.color}22;color:${col.color};border:1px solid ${col.color}">+</button>
+          </div>
         </div>
-      </div>
-      <div class="retro-col">
-        <div class="retro-col-title" style="color:var(--danger)">😟 What didn't go well</div>
-        <div id="bad-items"></div>
-        <div style="display:flex;gap:6px;margin-top:8px">
-          <input type="text" id="bad-input" placeholder="Add observation...">
-          <button class="btn btn-danger btn-sm" id="bad-add">+</button>
-        </div>
-      </div>
-      <div class="retro-col">
-        <div class="retro-col-title" style="color:var(--accent2)">💡 What can we improve</div>
-        <div id="improve-items"></div>
-        <div style="display:flex;gap:6px;margin-top:8px">
-          <input type="text" id="improve-input" placeholder="Add improvement...">
-          <button class="btn btn-sm" style="background:rgba(247,194,106,0.15);color:var(--accent2);border:1px solid var(--accent2)" id="improve-add">+</button>
-        </div>
-      </div>
+      `).join('')}
     </div>
 
-    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:24px">
-      ${state.sprint < 3 ? `<button class="btn btn-primary" id="nextSprint">Start Sprint ${state.sprint + 1} →</button>` : `<button class="btn btn-primary" id="finishGame">🏆 Finish Game</button>`}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:24px">
+      <div style="font-size:12px;color:var(--text2)">✨ Notes sync live to all team members</div>
+      <div style="display:flex;gap:8px">
+        ${gameState.sprint < 3 ? `<button id="nextSprint" class="btn btn-primary">Start Sprint ${gameState.sprint + 1} →</button>` : `<button id="finishGame" class="btn btn-primary">🏆 Finish Game</button>`}
+      </div>
     </div>
   `;
 
-  ['well','bad','improve'].forEach(key => {
-    const list = div.querySelector(`#${key}-items`);
-    state.retroNotes[key].forEach(item => {
-      const el = document.createElement('div');
-      el.className = 'retro-item';
-      el.textContent = item;
-      list.appendChild(el);
-    });
-
-    div.querySelector(`#${key}-add`).addEventListener('click', () => {
-      const input = div.querySelector(`#${key}-input`);
+  div.querySelectorAll('[data-key]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const key = btn.dataset.key;
+      const input = div.querySelector(`#input-${key}`);
       const val = input.value.trim();
       if (val) {
-        state.retroNotes[key].push(val);
+        if (!gameState.retroNotes) gameState.retroNotes = { well: [], bad: [], improve: [] };
+        if (!gameState.retroNotes[key]) gameState.retroNotes[key] = [];
+        gameState.retroNotes[key].push(val);
         input.value = '';
-        render();
+        await saveState();
       }
     });
   });
 
-  if (div.querySelector('#nextSprint')) {
-    div.querySelector('#nextSprint').addEventListener('click', () => {
-      state.sprint++;
-      state.phase = 'planning';
-      state.sprintBacklog = [];
-      state.hand = [];
-      state.sprintGoal = '';
-      state.team.forEach(m => { m.diceRoll = null; m.totalVelocity = 0; m.blockers = []; });
-      addLog(`🚀 Sprint ${state.sprint} begins!`, 'system');
-      render();
-    });
-  }
+  div.querySelector('#nextSprint') && div.querySelector('#nextSprint').addEventListener('click', async () => {
+    gameState.sprint++;
+    gameState.phase = 'planning';
+    gameState.sprintBacklog = [];
+    gameState.hand = [];
+    gameState.day = 1;
+    gameState.sprintGoal = '';
+    gameState.team.forEach(m => { m.diceRoll = null; });
+    addLog(`🚀 Sprint ${gameState.sprint} begins!`, 'system');
+    await saveState();
+  });
 
-  if (div.querySelector('#finishGame')) {
-    div.querySelector('#finishGame').addEventListener('click', () => {
-      state.phase = 'done';
-      render();
-    });
-  }
+  div.querySelector('#finishGame') && div.querySelector('#finishGame').addEventListener('click', async () => {
+    gameState.phase = 'done';
+    await saveState();
+  });
 
   return div;
 }
 
 // =====================================================
-// DONE SCREEN
+// DONE
 // =====================================================
 function createDoneScreen() {
   const div = document.createElement('div');
@@ -1732,38 +1035,19 @@ function createDoneScreen() {
   div.innerHTML = `
     <div style="font-size:80px;margin-bottom:20px">🏆</div>
     <h1 style="font-size:40px;font-weight:800;letter-spacing:-1px;margin-bottom:8px">Game Complete!</h1>
-    <p style="color:var(--text2);font-size:15px;margin-bottom:40px">${state.teamName} has finished all 3 sprints.</p>
-
+    <p style="color:var(--text2);font-size:15px;margin-bottom:40px">${gameState.teamName} completed all 3 sprints!</p>
     <div style="width:100%;max-width:600px">
-      <div class="panel-title" style="justify-content:center;margin-bottom:16px"><div class="dot" style="background:var(--accent2)"></div>Sprint Summary</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:32px">
-        ${state.sprintHistory.map(h => `
+        ${(gameState.sprintHistory || []).map(h => `
           <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;text-align:center">
             <div style="font-size:11px;color:var(--text2);margin-bottom:8px;letter-spacing:2px">SPRINT ${h.sprint}</div>
             <div style="font-size:32px;font-weight:800;color:var(--accent3)">${h.review}</div>
-            <div style="font-size:11px;color:var(--text2)">of ${h.forecast} stories done</div>
+            <div style="font-size:11px;color:var(--text2)">of ${h.forecast} done</div>
           </div>
         `).join('')}
       </div>
-
-      <div class="panel-title" style="justify-content:center;margin-bottom:16px"><div class="dot" style="background:var(--accent3)"></div>Team Retrospective Notes</div>
-      <div class="retro-grid">
-        <div class="retro-col">
-          <div class="retro-col-title" style="color:var(--accent3)">✅ Went Well</div>
-          ${state.retroNotes.well.map(n => `<div class="retro-item">${n}</div>`).join('') || '<div style="color:var(--text2);font-size:12px">Nothing noted</div>'}
-        </div>
-        <div class="retro-col">
-          <div class="retro-col-title" style="color:var(--danger)">❌ Challenges</div>
-          ${state.retroNotes.bad.map(n => `<div class="retro-item">${n}</div>`).join('') || '<div style="color:var(--text2);font-size:12px">Nothing noted</div>'}
-        </div>
-        <div class="retro-col">
-          <div class="retro-col-title" style="color:var(--accent2)">💡 Improvements</div>
-          ${state.retroNotes.improve.map(n => `<div class="retro-item">${n}</div>`).join('') || '<div style="color:var(--text2);font-size:12px">Nothing noted</div>'}
-        </div>
-      </div>
-
-      <div style="margin-top:24px;display:flex;justify-content:center">
-        <button class="btn btn-primary" onclick="location.reload()">🔄 Play Again</button>
+      <div style="display:flex;justify-content:center;gap:10px">
+        <button class="btn btn-primary" onclick="window.leaveRoom()">← Back to Lobby</button>
       </div>
     </div>
   `;
@@ -1771,83 +1055,134 @@ function createDoneScreen() {
 }
 
 // =====================================================
-// SHARED COMPONENTS
+// SHARED HELPERS
 // =====================================================
 function createStoryCardEl(s, opts = {}) {
   const card = document.createElement('div');
   card.className = 'story-card';
   const effortLeft = s.effortLeft !== undefined ? s.effortLeft : s.effort;
   const pct = s.originalEffort ? Math.round(((s.originalEffort - effortLeft) / s.originalEffort) * 100) : 0;
-  
   card.innerHTML = `
     <div class="story-tag ${s.type === 'debt' ? 'tag-debt' : 'tag-story'}">${s.type === 'debt' ? 'TECH DEBT' : 'USER STORY'}${opts.index ? ` #${opts.index}` : ''}</div>
     <div class="story-title">${s.title}</div>
     <div class="story-desc">${s.desc}</div>
     <div class="story-effort">
-      <div class="effort-bar">
-        <div class="effort-fill" style="width:${pct}%"></div>
-      </div>
+      <div class="effort-bar"><div class="effort-fill" style="width:${pct}%"></div></div>
       <div class="effort-num">${effortLeft}h</div>
     </div>
   `;
   return card;
 }
 
-function createMemberEl(m) {
-  const d = document.createElement('div');
-  d.className = 'member';
-  d.innerHTML = `
-    <div class="member-avatar" style="background:${m.role==='PO'?'rgba(124,106,247,0.2)':m.role==='SM'?'rgba(247,194,106,0.2)':'rgba(106,247,194,0.2)'}">${m.avatar}</div>
-    <div class="member-info">
-      <div class="member-name">${m.name}</div>
-      <div class="member-role"><span class="role-badge ${ROLE_COLORS[m.role]}">${m.role}</span></div>
-    </div>
-  `;
-  return d;
+function getDiceEmoji(n) {
+  return ['⚀','⚁','⚂','⚃','⚄','⚅'][n - 1] || n;
 }
 
-function createNotification() {
-  const n = state.notification;
-  const div = document.createElement('div');
-  div.className = `notification ${n.type}`;
-  div.innerHTML = `
-    <div class="notif-type ${n.type}">${n.type.toUpperCase()}</div>
-    <div class="notif-text">${n.text}</div>
-    <button class="btn btn-sm btn-secondary" style="margin-top:8px" id="closeNotif">Dismiss</button>
-  `;
-  div.querySelector('#closeNotif').addEventListener('click', () => {
-    state.notification = null;
-    render();
-  });
-  setTimeout(() => {
-    if (state.notification === n) {
-      state.notification = null;
-      render();
-    }
-  }, 6000);
-  return div;
-}
-
-function showNotification(card) {
-  state.notification = card;
-}
-
-function addLog(text, type = '') {
-  state.log.push({ text, type, ts: Date.now() });
-}
-
-function applyHandCard(idx) {
-  const card = state.hand[idx];
-  state.hand.splice(idx, 1);
-  addLog(`✨ Applied ${card.type}: ${card.text.substring(0,80)}`, card.type);
-  showNotification(card);
-  render();
-}
-
-// =====================================================
-// INIT
-// =====================================================
+// Boot
 render();
 </script>
+<style>
+  :root {
+    --bg:#0f0f14;--surface:#16161f;--surface2:#1e1e2a;--surface3:#252535;
+    --border:#2a2a3d;--accent:#7c6af7;--accent2:#f7c26a;--accent3:#6af7c2;
+    --danger:#f76a6a;--text:#e8e8f0;--text2:#9090b0;
+    --card-event:#2a1f0f;--card-event-border:#f7c26a;
+    --card-problem:#1f0f0f;--card-problem-border:#f76a6a;
+    --card-solution:#0f1f14;--card-solution-border:#6af7c2;
+    --card-story:#0f1020;--card-story-border:#7c6af7;
+    --shadow:0 8px 32px rgba(0,0,0,0.5);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:.4}
+  #root{position:relative;z-index:1}
+  header{padding:16px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(15,15,20,.85);backdrop-filter:blur(12px);position:sticky;top:0;z-index:100}
+  .main{display:grid;grid-template-columns:300px 1fr 280px;min-height:calc(100vh - 65px)}
+  .panel{border-right:1px solid var(--border);padding:20px;overflow-y:auto;max-height:calc(100vh - 65px)}
+  .panel:last-child{border-right:none;border-left:1px solid var(--border)}
+  .panel-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+  .panel-title .dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .story-card{background:var(--card-story);border:1px solid var(--card-story-border);border-radius:8px;padding:12px;margin-bottom:8px;transition:all .2s}
+  .story-card:hover{transform:translateY(-1px);box-shadow:0 4px 16px rgba(124,106,247,.15)}
+  .story-card.done{border-color:var(--accent3);background:rgba(106,247,194,.05);opacity:.75}
+  .story-card.blocked{border-color:var(--danger);background:rgba(247,106,106,.05)}
+  .story-tag{font-family:'Space Mono',monospace;font-size:9px;padding:2px 6px;border-radius:3px;display:inline-block;margin-bottom:6px;font-weight:700;letter-spacing:.5px}
+  .tag-story{background:rgba(124,106,247,.2);color:var(--accent)}
+  .tag-debt{background:rgba(247,106,106,.2);color:var(--danger)}
+  .story-title{font-size:13px;font-weight:700;margin-bottom:4px}
+  .story-desc{font-size:11px;color:var(--text2);line-height:1.4}
+  .story-effort{margin-top:8px;display:flex;align-items:center;justify-content:space-between}
+  .effort-bar{flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden;margin-right:10px}
+  .effort-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .5s}
+  .effort-num{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);white-space:nowrap}
+  .event-card{border-radius:8px;padding:12px;margin-bottom:8px;font-size:12px;line-height:1.5;position:relative;overflow:hidden}
+  .event-card.event{background:var(--card-event);border:1px solid var(--card-event-border)}
+  .event-card.problem{background:var(--card-problem);border:1px solid var(--card-problem-border)}
+  .event-card.solution{background:var(--card-solution);border:1px solid var(--card-solution-border)}
+  .card-type-label{font-family:'Space Mono',monospace;font-size:9px;font-weight:700;letter-spacing:1.5px;margin-bottom:6px;opacity:.8}
+  .event{color:var(--card-event-border)}.problem{color:var(--card-problem-border)}.solution{color:var(--card-solution-border)}
+  .member{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .member-avatar{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+  .member-info{flex:1;min-width:0}
+  .member-name{font-size:13px;font-weight:700}
+  .btn{padding:8px 16px;border-radius:6px;border:none;font-family:'Syne',sans-serif;font-weight:700;font-size:13px;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px}
+  .btn-primary{background:var(--accent);color:white}
+  .btn-primary:hover{background:#9080ff;transform:translateY(-1px)}
+  .btn-secondary{background:var(--surface3);color:var(--text);border:1px solid var(--border)}
+  .btn-secondary:hover{border-color:var(--accent);color:var(--accent)}
+  .btn-danger{background:rgba(247,106,106,.15);color:var(--danger);border:1px solid var(--danger)}
+  .btn-success{background:rgba(106,247,194,.15);color:var(--accent3);border:1px solid var(--accent3)}
+  .btn-sm{padding:5px 10px;font-size:11px}
+  .btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .sprint-board{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:8px 0}
+  .board-col{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;min-height:280px}
+  .board-col-title{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+  .phase-header{padding:20px 28px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(124,106,247,.05),transparent)}
+  .phase-name{font-size:24px;font-weight:800;letter-spacing:-1px}
+  .metric{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .metric-label{font-size:11px;color:var(--text2)}
+  .metric-value{font-family:'Space Mono',monospace;font-size:20px;font-weight:700;color:var(--accent2)}
+  .count-badge{display:inline-flex;align-items:center;justify-content:center;background:var(--accent);color:white;font-family:'Space Mono',monospace;font-size:10px;min-width:18px;height:18px;border-radius:9px;padding:0 4px}
+  .blocker-badge{display:inline-block;background:var(--danger);color:white;font-size:9px;padding:1px 5px;border-radius:3px;font-family:'Space Mono',monospace;margin-left:6px;vertical-align:middle}
+  .card-actions{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .dice-btn{background:var(--surface3);border:1px solid var(--border);border-radius:6px;padding:5px 10px;color:var(--text);font-family:'Space Mono',monospace;font-size:12px;cursor:pointer;transition:all .2s}
+  .dice-btn:hover{border-color:var(--accent);color:var(--accent)}
+  @keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+  .dice-btn.rolling{animation:shake .3s}
+  .log-entry{padding:7px 10px;border-left:2px solid var(--border);margin-bottom:5px;font-size:11px;color:var(--text2);line-height:1.4}
+  .log-entry.event{border-color:var(--card-event-border);color:var(--card-event-border)}
+  .log-entry.problem{border-color:var(--danger);color:var(--danger)}
+  .log-entry.solution{border-color:var(--accent3);color:var(--accent3)}
+  .log-entry.dice{border-color:var(--accent)}
+  .log-entry.system{border-color:var(--accent2);color:var(--accent2);font-weight:700}
+  .sep{height:1px;background:var(--border);margin:14px 0}
+  .input-label{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text2);margin-bottom:6px;display:block}
+  textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;outline:none;resize:vertical;min-height:70px;line-height:1.5}
+  textarea:focus{border-color:var(--accent)}
+  .retro-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+  .retro-col{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .retro-col-title{font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+  .retro-item{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:9px;margin-bottom:6px;font-size:12px;line-height:1.4}
+  .full-center{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 20px;text-align:center;min-height:calc(100vh - 65px)}
+  .velocity-row{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+  .velocity-name{font-size:12px;min-width:80px}
+  .velocity-bar-wrap{flex:1;height:8px;background:var(--surface3);border-radius:4px;overflow:hidden}
+  .velocity-bar-fill{height:100%;border-radius:4px;background:var(--accent);transition:width 1s}
+  .velocity-num{font-family:'Space Mono',monospace;font-size:11px;color:var(--accent2);min-width:30px;text-align:right}
+  .notification{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 20px;max-width:340px;z-index:2000;animation:slideIn .3s;box-shadow:var(--shadow)}
+  @keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+  .notification.event{border-color:var(--card-event-border)}
+  .notification.problem{border-color:var(--danger)}
+  .notification.solution{border-color:var(--accent3)}
+  .notif-type{font-size:9px;font-weight:700;letter-spacing:2px;margin-bottom:6px;font-family:'Space Mono',monospace}
+  .notif-text{font-size:13px;line-height:1.5}
+  ::-webkit-scrollbar{width:4px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+</head>
+<body>
+<div id="root"></div>
 </body>
 </html>
