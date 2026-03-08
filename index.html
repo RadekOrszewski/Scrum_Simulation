@@ -142,6 +142,49 @@ let isUpdating = false; // prevent write loops
 // =====================================================
 // FIREBASE SYNC
 // =====================================================
+
+// Firebase omits null/empty arrays entirely — this restores them safely
+function fixArrays(gs) {
+  const toArr = (v) => {
+    if (!v) return [];
+    if (Array.isArray(v)) return v;
+    if (typeof v === 'object') return Object.values(v);
+    return [];
+  };
+  gs.backlog       = toArr(gs.backlog);
+  gs.sprintBacklog = toArr(gs.sprintBacklog);
+  gs.hand          = toArr(gs.hand);
+  gs.log           = toArr(gs.log);
+  gs.deck          = toArr(gs.deck);
+  gs.team          = toArr(gs.team);
+  gs.sprintHistory = toArr(gs.sprintHistory);
+  gs.retroNotes    = gs.retroNotes || {};
+  gs.retroNotes.well    = toArr(gs.retroNotes.well);
+  gs.retroNotes.bad     = toArr(gs.retroNotes.bad);
+  gs.retroNotes.improve = toArr(gs.retroNotes.improve);
+  // ensure every story in sprintBacklog has required fields
+  gs.sprintBacklog = gs.sprintBacklog.map(s => ({
+    ...s,
+    status: s.status || 'todo',
+    blockers: toArr(s.blockers),
+    effortLeft: s.effortLeft != null ? s.effortLeft : s.effort,
+    originalEffort: s.originalEffort || s.effort,
+  }));
+  gs.backlog = gs.backlog.map(s => ({
+    ...s,
+    blockers: toArr(s.blockers),
+    effortLeft: s.effortLeft != null ? s.effortLeft : s.effort,
+    originalEffort: s.originalEffort || s.effort,
+  }));
+  // ensure team members have required fields
+  gs.team = gs.team.map(m => ({
+    ...m,
+    diceRoll: m.diceRoll != null ? m.diceRoll : null,
+    totalVelocity: m.totalVelocity || 0,
+  }));
+  return gs;
+}
+
 async function joinRoom(roomId) {
   currentRoom = roomId;
   const roomRef = ref(db, `rooms/${roomId}`);
@@ -157,21 +200,18 @@ async function joinRoom(roomId) {
   if (unsubscribe) unsubscribe();
   unsubscribe = onValue(roomRef, (snapshot) => {
     if (snapshot.exists()) {
-      gameState = snapshot.val();
-      // Fix arrays that Firebase turns into objects
-      if (gameState.backlog && !Array.isArray(gameState.backlog)) gameState.backlog = Object.values(gameState.backlog);
-      if (gameState.sprintBacklog && !Array.isArray(gameState.sprintBacklog)) gameState.sprintBacklog = Object.values(gameState.sprintBacklog);
-      if (gameState.hand && !Array.isArray(gameState.hand)) gameState.hand = Object.values(gameState.hand);
-      if (gameState.log && !Array.isArray(gameState.log)) gameState.log = Object.values(gameState.log);
-      if (gameState.deck && !Array.isArray(gameState.deck)) gameState.deck = Object.values(gameState.deck);
-      if (gameState.team && !Array.isArray(gameState.team)) gameState.team = Object.values(gameState.team);
-      if (gameState.sprintHistory && !Array.isArray(gameState.sprintHistory)) gameState.sprintHistory = Object.values(gameState.sprintHistory);
-      if (gameState.retroNotes) {
-        if (gameState.retroNotes.well && !Array.isArray(gameState.retroNotes.well)) gameState.retroNotes.well = Object.values(gameState.retroNotes.well);
-        if (gameState.retroNotes.bad && !Array.isArray(gameState.retroNotes.bad)) gameState.retroNotes.bad = Object.values(gameState.retroNotes.bad);
-        if (gameState.retroNotes.improve && !Array.isArray(gameState.retroNotes.improve)) gameState.retroNotes.improve = Object.values(gameState.retroNotes.improve);
+      try {
+        gameState = fixArrays(snapshot.val());
+        render();
+      } catch(e) {
+        console.error('Render error:', e);
+        document.getElementById('root').innerHTML = `
+          <div style="padding:40px;color:#f76a6a;font-family:monospace">
+            <h2>Render error — check console</h2>
+            <pre style="font-size:12px;margin-top:10px;color:#9090b0">${e.message}</pre>
+            <button onclick="window.leaveRoom()" style="margin-top:20px;padding:10px 20px;background:#7c6af7;color:white;border:none;border-radius:6px;cursor:pointer;font-family:inherit">← Back to Lobby</button>
+          </div>`;
       }
-      render();
     }
   });
 }
@@ -221,18 +261,36 @@ function render() {
     root.appendChild(createLobby());
     return;
   }
-  root.appendChild(createHeader());
-  const main = document.createElement('div');
-  const phase = gameState.phase;
-  if (phase === 'setup') main.appendChild(createSetupScreen());
-  else if (phase === 'refinement') main.appendChild(createRefinementScreen());
-  else if (phase === 'planning') main.appendChild(createPlanningScreen());
-  else if (phase === 'sprint') main.appendChild(createSprintScreen());
-  else if (phase === 'review') main.appendChild(createReviewScreen());
-  else if (phase === 'retro') main.appendChild(createRetroScreen());
-  else if (phase === 'done') main.appendChild(createDoneScreen());
-  root.appendChild(main);
+  try {
+    root.appendChild(createHeader());
+    const main = document.createElement('div');
+    const phase = gameState.phase || 'setup';
+    if (phase === 'setup') main.appendChild(createSetupScreen());
+    else if (phase === 'refinement') main.appendChild(createRefinementScreen());
+    else if (phase === 'planning') main.appendChild(createPlanningScreen());
+    else if (phase === 'sprint') main.appendChild(createSprintScreen());
+    else if (phase === 'review') main.appendChild(createReviewScreen());
+    else if (phase === 'retro') main.appendChild(createRetroScreen());
+    else if (phase === 'done') main.appendChild(createDoneScreen());
+    else main.appendChild(createSetupScreen());
+    root.appendChild(main);
+  } catch(e) {
+    console.error('Render error:', e);
+    root.innerHTML = `<div style="padding:40px;color:#f76a6a;font-family:monospace;background:#0f0f14;min-height:100vh">
+      <h2 style="margin-bottom:12px">Something went wrong rendering this screen.</h2>
+      <pre style="font-size:12px;color:#9090b0;margin-bottom:20px">${e.message}\n${e.stack}</pre>
+      <button onclick="window.leaveRoom()" style="padding:10px 20px;background:#7c6af7;color:white;border:none;border-radius:6px;cursor:pointer;font-family:inherit;font-size:14px">← Back to Lobby</button>
+      <button onclick="window.hardReset()" style="margin-left:10px;padding:10px 20px;background:#f76a6a22;color:#f76a6a;border:1px solid #f76a6a;border-radius:6px;cursor:pointer;font-family:inherit;font-size:14px">🗑 Reset this room</button>
+    </div>`;
+  }
 }
+
+window.hardReset = async function() {
+  if (currentRoom && confirm('Reset this room to a fresh game?')) {
+    const teamName = ROOMS[ROOM_IDS.indexOf(currentRoom)];
+    await set(ref(db, 'rooms/' + currentRoom), freshGameState(teamName));
+  }
+};
 
 // =====================================================
 // LOBBY
@@ -548,13 +606,16 @@ function createPlanningScreen() {
   });
 
   center.querySelector('#goal-final').addEventListener('input', e => { gameState.sprintGoal = e.target.value; });
-  center.querySelector('#startSprint') && center.querySelector('#startSprint').addEventListener('click', async () => {
-    gameState.day = 1;
-    gameState.phase = 'sprint';
-    gameState.team.forEach(m => { m.diceRoll = null; m.totalVelocity = 0; });
-    addLog(`⚡ Sprint ${gameState.sprint} STARTED! Goal: "${gameState.sprintGoal}"`, 'system');
-    await saveState();
-  });
+  const startBtn = center.querySelector('#startSprint');
+  if (startBtn) {
+    startBtn.addEventListener('click', async () => {
+      gameState.day = 1;
+      gameState.phase = 'sprint';
+      gameState.team.forEach(m => { m.diceRoll = null; m.totalVelocity = 0; });
+      addLog('⚡ Sprint ' + gameState.sprint + ' STARTED! Goal: "' + gameState.sprintGoal + '"', 'system');
+      await saveState();
+    });
+  }
 
   div.appendChild(left);
   div.appendChild(center);
